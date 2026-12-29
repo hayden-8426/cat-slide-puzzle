@@ -421,11 +421,35 @@
         max-height: calc(100dvh - 48px);
         overflow-y: auto;
       }
+      /* Success picture first, words second: a big smiling cat eating
+         churu for 정답!, a big crying cat when it could be fewer. */
+      .win-card { padding-top: 16px; }
+      .win-art {
+        width: 198px; max-width: 74%; aspect-ratio: 220 / 160;
+        margin: 0 auto 2px; display: grid; place-items: center;
+      }
+      .win-art:empty { display: none; }
+      .win-art svg {
+        width: 100%; height: 100%; display: block;
+        filter: drop-shadow(0 6px 8px rgba(70, 45, 20, 0.18));
+      }
+      .win-art.perfect svg { animation: winArtBob 0.7s ease-in-out infinite alternate; }
+      @keyframes winArtBob {
+        from { transform: translateY(0) rotate(-1.3deg); }
+        to { transform: translateY(-5px) rotate(1.3deg); }
+      }
+      .tear-drop { animation: tearFall 1.05s ease-in infinite; transform-box: fill-box; transform-origin: center; }
+      .tear-drop.late { animation-delay: 0.5s; }
+      @keyframes tearFall {
+        0% { transform: translateY(-5px); opacity: 0; }
+        25% { opacity: 1; }
+        100% { transform: translateY(15px); opacity: 0; }
+      }
       .overlay-card .verdict {
         font-family: "Jua", sans-serif;
         font-size: 44px; line-height: 1.1; letter-spacing: 0.02em;
       }
-      .overlay-card .verdict.down { color: var(--accent); }
+      .overlay-card .verdict.down { color: var(--accent); font-size: 30px; line-height: 1.3; letter-spacing: 0; word-break: keep-all; }
       .overlay-card .verdict.perfect { color: #3d9970; }
       .overlay-card h2 {
         font-family: "Jua", sans-serif; font-weight: 400;
@@ -598,9 +622,11 @@
         70%, 90% { opacity: 1; }
         97%, 100% { opacity: 0; }
       }
-      .demo-verdicts { display: grid; gap: 14px; padding: 18px; width: 100%; }
+      .demo-verdicts { display: grid; gap: 12px; padding: 14px 16px; width: 100%; min-width: 0; }
+      .demo-art { flex: 0 0 52px; width: 52px; aspect-ratio: 220 / 160; display: grid; place-items: center; }
+      .demo-art svg { width: 100%; height: 100%; display: block; }
       .demo-verdict {
-        display: flex; align-items: center; gap: 14px; text-align: left;
+        display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0;
         opacity: 0; animation: obRowIn 0.45s ease forwards;
       }
       .demo-verdict:nth-child(2) { animation-delay: 0.25s; }
@@ -609,12 +635,12 @@
         to { opacity: 1; transform: none; }
       }
       .demo-verdict .v-badge {
-        flex: 0 0 auto; min-width: 104px; text-align: center;
+        flex: 1; min-width: 0; text-align: center; white-space: nowrap;
         font-family: "Jua", sans-serif; font-size: 25px; line-height: 1.15;
         padding: 8px 12px; border-radius: 14px; border: 2px solid;
       }
       .demo-verdict .v-badge.perfect { color: #237a4c; background: #e2f2e8; border-color: #bfe3cf; }
-      .demo-verdict .v-badge.down { color: #b85c14; background: #fdeeda; border-color: #f6d3ae; }
+      .demo-verdict .v-badge.down { color: #b85c14; background: #fdeeda; border-color: #f6d3ae; font-size: 15px; padding: 13px 6px; }
       @media (prefers-color-scheme: dark) {
         .demo-verdict .v-badge.perfect { color: #7fd6a4; background: #1e3a2a; border-color: #2c5440; }
         .demo-verdict .v-badge.down { color: #f5b878; background: #40301c; border-color: #5c452a; }
@@ -715,6 +741,7 @@
       .challenge-cover {
         position: absolute; inset: 0; z-index: 9;
         display: grid; place-items: center;
+        grid-template-rows: minmax(0, 1fr);
         padding: 18px;
         background:
           repeating-conic-gradient(var(--tile-a) 0% 25%, var(--tile-b) 0% 50%);
@@ -729,7 +756,7 @@
         padding: 22px 24px 16px;
         text-align: center;
         max-width: 330px; width: 100%;
-        max-height: 100%;
+        max-height: 100%; min-height: 0;
         overflow-y: auto;
       }
       .challenge-cover-date {
@@ -768,7 +795,7 @@
       @media (prefers-color-scheme: dark) {
         .challenge-cover-record { background: #40301c; border-color: #5c452a; color: #f5b878 !important; }
       }
-      .challenge-start-btn { width: 100%; min-height: 54px; font-size: 17px; }
+      .btn.challenge-start-btn { width: 100%; min-height: 54px; font-size: 17px; }
       .challenge-later-btn {
         border: 0; background: transparent; color: var(--ink-soft);
         font-size: 14px; font-weight: 700;
@@ -776,14 +803,32 @@
         text-decoration: underline; text-underline-offset: 3px;
       }
       @media (max-width: 560px) {
-        .challenge-cover { padding: 12px; }
-        .challenge-cover-card { padding: 15px 18px 10px; }
-        .challenge-cover-card h2 { font-size: 25px; margin-bottom: 4px; }
-        .challenge-cover-pic { width: 46px; height: 46px; }
-        .challenge-cover-arrow, .challenge-cover-arrow svg { width: 21px; }
-        .challenge-cover-art { margin-bottom: 6px; }
-        .challenge-cover-card p { font-size: 14.5px; margin-bottom: 11px; }
-        .challenge-start-btn { min-height: 49px; font-size: 16px; }
+        .challenge-cover { padding: 10px; }
+        .challenge-cover-card { padding: 12px 16px 8px; }
+        .challenge-cover-date { font-size: 12px; line-height: 1.25; }
+        .challenge-cover-card h2 { font-size: 23px; margin: 2px 0; }
+        .challenge-cover-pic { width: 38px; height: 38px; }
+        .challenge-cover-arrow, .challenge-cover-arrow svg { width: 18px; }
+        .challenge-cover-art { margin: 0 0 4px; }
+        .challenge-cover-card p { font-size: 13.5px; line-height: 1.45; margin-bottom: 8px; }
+        .challenge-cover-record { margin: -2px 0 8px !important; padding: 3px 10px; font-size: 12.5px !important; line-height: 1.3; }
+        .btn.challenge-start-btn { min-height: 44px; font-size: 15.5px; }
+        .challenge-later-btn { padding: 7px 10px 2px; font-size: 13px; }
+      }
+      /* Very short phones shrink the board itself; shrink the cover card
+         with it so 시작/다시 도전 and 나중에 하기 stay fully visible. */
+      @container (max-width: 300px) {
+        .challenge-cover { padding: 8px; }
+        .challenge-cover-card { padding: 10px 12px 6px; }
+        .challenge-cover-date { font-size: 11px; }
+        .challenge-cover-card h2 { font-size: 19px; margin: 1px 0; }
+        .challenge-cover-pic { width: 27px; height: 27px; }
+        .challenge-cover-arrow, .challenge-cover-arrow svg { width: 14px; }
+        .challenge-cover-art { margin-bottom: 3px; }
+        .challenge-cover-card p { font-size: 12.5px; line-height: 1.4; margin-bottom: 6px; }
+        .challenge-cover-record { margin-bottom: 6px !important; padding: 2px 8px; font-size: 11.5px !important; }
+        .btn.challenge-start-btn { min-height: 39px; font-size: 14.5px; }
+        .challenge-later-btn { padding: 5px 8px 1px; font-size: 12px; }
       }
       .today-badge {
         font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
@@ -969,6 +1014,7 @@
       .result-list .r-score { font-family: "Jua", sans-serif; font-size: 18px; }
       .result-list li.skipped { color: var(--ink-soft); }
       .verdict-badge {
+        flex: 0 0 auto;
         font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
         background: var(--chip); color: var(--ink-soft); border: 1px solid var(--line); white-space: nowrap;
       }
@@ -1179,7 +1225,8 @@
         .star-bit { display: none; }
         .confetti { display: none; }
         /* Onboarding demos hold their finished pose instead of looping. */
-        .demo-piece, .demo-arrow, .demo-mark, .demo-verdict { animation: none; }
+        .demo-piece, .demo-arrow, .demo-mark, .demo-verdict,
+        .win-art.perfect svg, .tear-drop { animation: none; }
         .demo-arrow { opacity: 0; }
         .anim-slide1 { transform: translateX(300%); opacity: 1; }
         .anim-slide2 { transform: translateX(200%); opacity: 1; }
@@ -1241,7 +1288,8 @@
             </div>
           </div>
           <div class="overlay" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
-            <div class="overlay-card">
+            <div class="overlay-card win-card">
+              <div class="win-art" id="winArt" aria-hidden="true"></div>
               <div class="verdict" id="winVerdict"></div>
               <h2 id="winTitle">츄르 도착!</h2>
               <p id="winText"></p>
@@ -1499,6 +1547,7 @@
         var selectedCatEl = document.getElementById("selectedCat");
         var winOverlay = document.getElementById("winOverlay");
         var winVerdict = document.getElementById("winVerdict");
+        var winArt = document.getElementById("winArt");
         var winText = document.getElementById("winText");
         var loadingOverlay = document.getElementById("loadingOverlay");
         var undoBtn = document.getElementById("undoBtn");
@@ -1636,6 +1685,82 @@
               '<path d="M43 68.8 h14" stroke="' + cat.accent + '" stroke-width="2.3" stroke-linecap="round" opacity="0.65"/>' +
               '<rect x="41.2" y="36" width="3.4" height="32" rx="1.7" fill="#ffffff" opacity="0.5"/>' +
             "</g></svg>";
+        }
+        // Success faces, big enough to read before the words: perfect is
+        // the goal cat happily licking a churu tube (closed happy eyes,
+        // tongue out, sparkles); over is the same cat wailing with tears
+        // streaming down. Same coat colors and forehead star as the board.
+        function verdictArtSVG(cat, perfect) {
+          var cx = perfect ? 88 : 110;
+          var earL = cat.patches ? "#ffa63d" : cat.earOut;
+          var earR = cat.patches ? "#3d434f" : cat.earOut;
+          var ears = perfect
+            ? '<path d="M' + (cx - 40) + ' 58 L' + (cx - 52) + ' 16 Q' + (cx - 53) + ' 9 ' + (cx - 45) + ' 12 L' + (cx - 8) + ' 32 Q' + (cx - 28) + ' 40 ' + (cx - 40) + ' 58 Z" fill="' + earL + '"/>' +
+              '<path d="M' + (cx + 40) + ' 58 L' + (cx + 52) + ' 16 Q' + (cx + 53) + ' 9 ' + (cx + 45) + ' 12 L' + (cx + 8) + ' 32 Q' + (cx + 28) + ' 40 ' + (cx + 40) + ' 58 Z" fill="' + earR + '"/>' +
+              '<path d="M' + (cx - 39) + ' 46 L' + (cx - 45) + ' 24 L' + (cx - 24) + ' 34 Q' + (cx - 34) + ' 38 ' + (cx - 39) + ' 46 Z" fill="' + cat.ear + '"/>' +
+              '<path d="M' + (cx + 39) + ' 46 L' + (cx + 45) + ' 24 L' + (cx + 24) + ' 34 Q' + (cx + 34) + ' 38 ' + (cx + 39) + ' 46 Z" fill="' + cat.ear + '"/>'
+            : '<path d="M' + (cx - 38) + ' 50 L' + (cx - 74) + ' 32 Q' + (cx - 80) + ' 30 ' + (cx - 78) + ' 40 L' + (cx - 58) + ' 86 Q' + (cx - 50) + ' 64 ' + (cx - 38) + ' 50 Z" fill="' + earL + '"/>' +
+              '<path d="M' + (cx + 38) + ' 50 L' + (cx + 74) + ' 32 Q' + (cx + 80) + ' 30 ' + (cx + 78) + ' 40 L' + (cx + 58) + ' 86 Q' + (cx + 50) + ' 64 ' + (cx + 38) + ' 50 Z" fill="' + earR + '"/>' +
+              '<path d="M' + (cx - 44) + ' 50 L' + (cx - 66) + ' 40 L' + (cx - 56) + ' 72 Q' + (cx - 52) + ' 58 ' + (cx - 44) + ' 50 Z" fill="' + cat.ear + '"/>' +
+              '<path d="M' + (cx + 44) + ' 50 L' + (cx + 66) + ' 40 L' + (cx + 56) + ' 72 Q' + (cx + 52) + ' 58 ' + (cx + 44) + ' 50 Z" fill="' + cat.ear + '"/>';
+          var patches = cat.patches
+            ? '<ellipse cx="' + (cx - 30) + '" cy="64" rx="17" ry="20" fill="#ffa63d" transform="rotate(-16 ' + (cx - 30) + ' 64)"/>' +
+              '<ellipse cx="' + (cx + 30) + '" cy="64" rx="17" ry="20" fill="#3d434f" transform="rotate(16 ' + (cx + 30) + ' 64)"/>'
+            : "";
+          var stripes = cat.stripes
+            ? '<path d="M' + (cx - 34) + ' 84 h13 M' + (cx + 34) + ' 84 h-13" stroke="' + cat.dark +
+              '" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.4"/>'
+            : "";
+          var head = ears +
+            '<circle cx="' + cx + '" cy="86" r="54" fill="' + cat.body + '" stroke="' + cat.dark + '" stroke-width="4"/>' +
+            patches + stripes +
+            '<polygon points="' + BADGE_POINTS + '" fill="#ffffff" stroke="#ffffff" stroke-width="7" stroke-linejoin="round" transform="translate(' + (cx - 45) + ' 8) scale(0.9)"/>' +
+            '<polygon points="' + BADGE_POINTS + '" fill="#ffc93c" stroke="#e09612" stroke-width="3" stroke-linejoin="round" transform="translate(' + (cx - 45) + ' 8) scale(0.9)"/>' +
+            '<path d="M' + (cx - 52) + ' 96 l16 3 M' + (cx - 50) + ' 108 l15 -2 M' + (cx + 52) + ' 96 l-16 3 M' + (cx + 50) + ' 108 l-15 -2" stroke="' +
+            cat.whisker + '" stroke-width="3" stroke-linecap="round" opacity="0.55"/>' +
+            '<ellipse cx="' + (cx - 36) + '" cy="98" rx="10" ry="6" fill="#ff9fb0" opacity="' + (perfect ? "0.75" : "0.35") + '"/>' +
+            '<ellipse cx="' + (cx + 36) + '" cy="98" rx="10" ry="6" fill="#ff9fb0" opacity="' + (perfect ? "0.75" : "0.35") + '"/>' +
+            '<ellipse cx="' + cx + '" cy="106" rx="24" ry="16" fill="' + cat.muzzle + '"/>' +
+            '<path d="M' + (cx - 7) + ' 99 Q' + cx + ' 96.5 ' + (cx + 7) + ' 99 Q' + cx + ' 105 ' + (cx - 7) + ' 99 Z" fill="#f2788c"/>';
+          if (perfect) {
+            return '<svg viewBox="0 0 220 160" aria-hidden="true">' +
+              '<ellipse cx="106" cy="149" rx="76" ry="8" fill="rgba(120,80,30,0.16)"/>' +
+              '<path d="M26 22 l3 8.5 8.5 3 -8.5 3 -3 8.5 -3 -8.5 -8.5 -3 8.5 -3 Z" fill="#ffc93c" stroke="#e09612" stroke-width="2" stroke-linejoin="round"/>' +
+              '<path d="M186 26 l2.4 6.8 6.8 2.4 -6.8 2.4 -2.4 6.8 -2.4 -6.8 -6.8 -2.4 6.8 -2.4 Z" fill="#ffc93c" stroke="#e09612" stroke-width="2" stroke-linejoin="round"/>' +
+              '<path d="M18 84 l2 5.6 5.6 2 -5.6 2 -2 5.6 -2 -5.6 -5.6 -2 5.6 -2 Z" fill="#ff9fb0"/>' +
+              head +
+              '<path d="M' + (cx - 31) + ' 83 Q' + (cx - 20) + ' 69 ' + (cx - 9) + ' 83 M' + (cx + 9) + ' 83 Q' + (cx + 20) + ' 69 ' + (cx + 31) + ' 83" stroke="#5b3a26" stroke-width="5.5" fill="none" stroke-linecap="round"/>' +
+              '<path d="M' + (cx - 13) + ' 108 Q' + cx + ' 129 ' + (cx + 13) + ' 108 Q' + cx + ' 115 ' + (cx - 13) + ' 108 Z" fill="#8a4438"/>' +
+              '<ellipse cx="' + cx + '" cy="118" rx="8" ry="5" fill="#ff8fab"/>' +
+              '<ellipse cx="' + (cx + 29) + '" cy="101" rx="16" ry="6.5" fill="#ff8fab" stroke="#e56b8c" stroke-width="2" transform="rotate(-24 ' + (cx + 29) + ' 101)"/>' +
+              '<g transform="rotate(-38 152 128)">' +
+                '<rect x="136" y="92" width="32" height="72" rx="10" fill="#fff7ea" stroke="#c97b3f" stroke-width="3"/>' +
+                '<rect x="139" y="80" width="26" height="15" rx="5" fill="' + cat.accent + '"/>' +
+                '<circle cx="152" cy="76" r="7.5" fill="#d99a5b"/>' +
+                '<rect x="138.5" y="114" width="27" height="26" fill="' + cat.tint + '"/>' +
+                '<ellipse cx="152" cy="130" rx="5.5" ry="4.4" fill="' + cat.accent + '"/>' +
+                '<circle cx="144.5" cy="123" r="2.4" fill="' + cat.accent + '"/>' +
+                '<circle cx="149" cy="120.8" r="2.5" fill="' + cat.accent + '"/>' +
+                '<circle cx="155" cy="120.8" r="2.5" fill="' + cat.accent + '"/>' +
+                '<circle cx="159.5" cy="123" r="2.4" fill="' + cat.accent + '"/>' +
+                '<path d="M143 152 h18" stroke="' + cat.accent + '" stroke-width="3" stroke-linecap="round" opacity="0.65"/>' +
+              "</g>" +
+              '<ellipse cx="138" cy="136" rx="16" ry="12" fill="' + cat.body + '" stroke="' + cat.dark + '" stroke-width="3.5" transform="rotate(-24 138 136)"/>' +
+              '<path d="M130 128 q3 6 2 11 M140 126 q3 6 2 11" stroke="' + cat.dark + '" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.55"/>' +
+              "</svg>";
+          }
+          return '<svg viewBox="0 0 220 160" aria-hidden="true">' +
+            '<ellipse cx="110" cy="148" rx="58" ry="8" fill="#bfe3f5" opacity="0.75"/>' +
+            head +
+            '<path d="M' + (cx - 40) + ' 66 L' + (cx - 12) + ' 76 M' + (cx + 40) + ' 66 L' + (cx + 12) + ' 76" stroke="#5b3a26" stroke-width="5" stroke-linecap="round"/>' +
+            '<path d="M' + (cx - 32) + ' 84 Q' + (cx - 21) + ' 95 ' + (cx - 10) + ' 84 M' + (cx + 10) + ' 84 Q' + (cx + 21) + ' 95 ' + (cx + 32) + ' 84" stroke="#5b3a26" stroke-width="5.5" fill="none" stroke-linecap="round"/>' +
+            '<path d="M' + (cx - 34) + ' 90 q-5 26 1 42 q9 5 13 -1 q-6 -19 -4 -41 Z" fill="#6fc3ec" opacity="0.9"/>' +
+            '<path d="M' + (cx + 34) + ' 90 q5 26 -1 42 q-9 5 -13 -1 q6 -19 4 -41 Z" fill="#6fc3ec" opacity="0.9"/>' +
+            '<g class="tear-drop" transform="translate(' + (cx - 56) + ' 104)"><path d="M0 -13 C7 -3 10.5 3 10.5 8.5 a10.5 10.5 0 1 1 -21 0 C-10.5 3 -7 -3 0 -13 Z" fill="#57b6e8"/></g>' +
+            '<g class="tear-drop late" transform="translate(' + (cx + 56) + ' 104)"><path d="M0 -13 C7 -3 10.5 3 10.5 8.5 a10.5 10.5 0 1 1 -21 0 C-10.5 3 -7 -3 0 -13 Z" fill="#57b6e8"/></g>' +
+            '<ellipse cx="' + cx + '" cy="120" rx="10" ry="12" fill="#8a4438"/>' +
+            '<ellipse cx="' + cx + '" cy="126" rx="6" ry="4" fill="#ff8fab"/>' +
+            "</svg>";
         }
         function arrowSVG(angle) {
           return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" style="transform:rotate(' + angle + 'deg)">' +
@@ -2026,7 +2151,7 @@
         // fixed number of candidate attempts (never a time budget), so
         // every device derives the identical board that day. Only
         // boards the exact solver proves solvable — with a known
-        // optimum for 정답/down — can be picked, and among the
+        // optimum for the 정답/더 줄일 수 있어요 verdict — can be picked, and among the
         // candidates the most structurally demanding one wins.
         // Records live on this device keyed by date; there is no
         // server yet, so the records list is this device's own history
@@ -2369,10 +2494,9 @@
             var verdict = typeof best.optimal === "number"
               ? (best.moves <= best.optimal
                   ? '<span class="verdict-badge perfect">정답</span>'
-                  : '<span class="verdict-badge down">down ↓</span>')
+                  : '<span class="verdict-badge down">더 줄일 수 있어요 ↓</span>')
               : "";
             var sub = [];
-            if (typeof best.optimal === "number") sub.push("정답 " + best.optimal + "번");
             if (best.hints) sub.push("힌트 " + best.hints + "번");
             if (entry.wins > 1) sub.push("완료 " + entry.wins + "번");
             li.innerHTML =
@@ -2427,7 +2551,7 @@
         }
 
         // A board code carries the whole board (walls, cats, target) but not
-        // the hidden optimum; the receiving side re-solves it for down/정답.
+        // the hidden optimum; the receiving side re-solves it for the 정답/더 줄일 수 있어요 verdict.
         // MP2 bit-packs the board (wall bitmaps instead of JSON lists) so the
         // code stays short enough to ride inside the share link itself (see
         // shareUrl). MP1 codes from older shares and saved history still
@@ -3229,16 +3353,21 @@
           spawnConfetti();
           var cat = CATS[state.board.targetIdx];
           if (diff === 0) {
+            winArt.innerHTML = verdictArtSVG(cat, true);
+            winArt.className = "win-art perfect";
             winVerdict.textContent = "정답!";
             winVerdict.className = "verdict perfect";
           } else if (diff !== null && diff > 0) {
-            winVerdict.textContent = "down \u2193";
+            winArt.innerHTML = verdictArtSVG(cat, false);
+            winArt.className = "win-art down";
+            winVerdict.innerHTML = "풀었어요.<br>더 줄일 수 있어요 \u2193";
             winVerdict.className = "verdict down";
           } else {
+            winArt.innerHTML = "";
+            winArt.className = "win-art";
             winVerdict.textContent = "";
             winVerdict.className = "verdict";
           }
-          var headline = diff === 0 ? "<br>최소 이동으로 성공했어요!" : "";
           var bestNote = newBest ? "<br>내 최고 기록을 새로 세웠어요!"
             : firstBest ? "<br>이 판 최고 기록으로 저장했어요."
             : prevBest ? "<br>내 최고 기록은 " + prevBest + "번이에요." : "";
@@ -3277,15 +3406,12 @@
             winTitle.textContent = "오늘의 챌린지 완료!";
             nextBtnEl.textContent = "내 기록 보기";
             var dateNote = ch.dateKey ? "<b>" + fmtDateKey(ch.dateKey) + "</b> 챌린지를 " : "";
-            var optimalNote = optimal === null ? ""
-              : diff === 0 ? "<br>정답 횟수예요!"
-              : "<br>정답은 " + optimal + "번이에요.";
             winText.innerHTML = dateNote + "<b>" + state.moves + "번</b> · <b>" +
-              fmtClock(seconds) + "</b> 만에 풀었어요." + optimalNote + recordNote + hintNote;
+              fmtClock(seconds) + "</b> 만에 풀었어요." + recordNote + hintNote;
           } else {
             winTitle.textContent = "츄르 도착!";
             nextBtnEl.textContent = "새 판 하기";
-            winText.innerHTML = "<b>" + cat.name + "</b> 고양이가 <b>" + state.moves + "번</b> 만에 츄르에 닿았어요." + headline + bestNote + hintNote;
+            winText.innerHTML = "<b>" + cat.name + "</b> 고양이가 <b>" + state.moves + "번</b> 만에 츄르에 닿았어요." + bestNote + hintNote;
           }
           setStatus("");
           updateHud();
@@ -3692,7 +3818,7 @@
           celebrateWin();
           spawnConfetti();
           setStatus("<strong>+" + score + "점</strong>" +
-            (verdict === "perfect" ? " · 정답!" : verdict === "down" ? " · down ↓" : ""), 900);
+            (verdict === "perfect" ? " · 정답!" : verdict === "down" ? " · 풀었어요. 더 줄일 수 있어요 ↓" : ""), 900);
           updateHud();
           setTimeout(function () {
             if (!timerRun || timerRun.finished) return;
@@ -3760,7 +3886,7 @@
             if (r.skipped) li.className = "skipped";
             var badge = r.skipped ? '<span class="verdict-badge">건너뜀</span>'
               : r.verdict === "perfect" ? '<span class="verdict-badge perfect">정답</span>'
-              : r.verdict === "down" ? '<span class="verdict-badge down">down ↓</span>' : "";
+              : r.verdict === "down" ? '<span class="verdict-badge down">더 줄일 수 있어요 ↓</span>' : "";
             li.innerHTML = '<span class="r-no">' + (i + 1) + '</span>' +
               '<span class="r-main">' + r.catName + " 고양이 · " + r.moves + "번" +
               (r.hint ? " · 힌트" : "") + "</span>" + badge +
@@ -3895,14 +4021,14 @@
             }
           },
           {
-            title: "정답, 아니면 down",
-            sub: "성공하면 가장 적은 횟수였는지 알려줘요. <b>정답 보기</b> 버튼으로 최소 횟수만 미리 볼 수도 있어요.",
+            title: "정답, 아니면 더 줄일 수 있어요",
+            sub: "가장 적은 횟수면 <b>정답!</b>, 아니면 <b>풀었어요. 더 줄일 수 있어요 ↓</b>라고만 알려줘요. 최소 횟수는 숨겨요. <b>정답 보기</b> 버튼으로 미리 볼 수도 있어요.",
             demo: function () {
               return '<div class="demo-verdicts">' +
-                '<div class="demo-verdict"><span class="v-badge perfect">정답!</span>' +
-                "<p>가장 적은 횟수예요.</p></div>" +
-                '<div class="demo-verdict"><span class="v-badge down">down ↓</span>' +
-                "<p>더 줄일 수 있어요.</p></div></div>";
+                '<div class="demo-verdict"><span class="demo-art">' + verdictArtSVG(CATS[0], true) + '</span>' +
+                '<span class="v-badge perfect">정답!</span></div>' +
+                '<div class="demo-verdict"><span class="demo-art">' + verdictArtSVG(CATS[0], false) + '</span>' +
+                '<span class="v-badge down">풀었어요. 더 줄일 수 있어요 ↓</span></div></div>';
             }
           }
         ];
