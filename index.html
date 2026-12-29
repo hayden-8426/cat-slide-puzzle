@@ -446,6 +446,11 @@
         to { transform: translateY(640px) rotate(680deg); opacity: 0.9; }
       }
       .loading-card { font-family: "Jua", sans-serif; font-size: 22px; }
+      .loading-card small {
+        display: block; margin-top: 6px;
+        font-family: "Pretendard Variable", Pretendard, sans-serif;
+        font-size: 13.5px; font-weight: 600; color: var(--ink-soft);
+      }
 
       /* ---------- onboarding ---------- */
       .onboard-card { max-width: 380px; padding: 16px 20px 18px; }
@@ -640,8 +645,9 @@
       }
       @media (min-width: 880px) { .panel { width: 100%; } }
       .panel-row { display: flex; gap: 8px; align-items: stretch; }
-      .segmented.seg-mode { flex: 1.05; }
-      .segmented.seg-diff { flex: 1.55; }
+      .segmented.seg-mode { flex: 0.95; }
+      .segmented.seg-diff { flex: 2.05; }
+      .segmented.seg-diff { grid-template-columns: repeat(4, 1fr); }
       .segmented {
         flex: 1;
         min-width: 0;
@@ -664,20 +670,47 @@
         line-height: 1.2;
       }
       .segmented button.active { background: var(--frame); color: #fff; }
+      /* 오늘의 챌린지 sits next to 어려움 as the fourth difficulty;
+         orange marks it as the special once-a-day board. */
+      .segmented button[data-difficulty="daily"].active { background: var(--accent); color: #fff; }
       @media (prefers-color-scheme: dark) {
         .segmented button.active { background: var(--accent); color: #fff; }
       }
-      .icon-btn {
-        width: 52px;
-        flex: 0 0 52px;
-        border: 1px solid var(--line);
-        background: var(--surface);
+
+      /* ---------- daily challenge strip ---------- */
+      .daily-strip {
+        display: flex; align-items: center; gap: 10px;
+        background: #fdeeda;
+        border: 1px solid #f6d3ae;
         border-radius: 16px;
-        display: grid; place-items: center;
-        color: var(--ink-soft);
+        padding: 9px 12px;
       }
-      .icon-btn svg { width: 24px; height: 24px; }
-      .icon-btn[aria-pressed="false"] { opacity: 0.55; }
+      .daily-strip[hidden] { display: none; }
+      @media (prefers-color-scheme: dark) {
+        .daily-strip { background: #40301c; border-color: #5c452a; }
+      }
+      .daily-main { flex: 1; min-width: 0; }
+      .daily-title {
+        font-family: "Jua", sans-serif; font-size: 17px; line-height: 1.2;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .daily-sub {
+        font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
+        line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .daily-time {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-variant-numeric: tabular-nums; font-weight: 800; font-size: 15px;
+        white-space: nowrap;
+      }
+      .daily-time svg { width: 17px; height: 17px; color: var(--accent); }
+      .daily-list { max-height: 46dvh; }
+      .daily-list .r-date { font-weight: 800; }
+      .daily-list .r-sub { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
+      .today-badge {
+        font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+        background: var(--accent); color: #fff; margin-left: 6px; vertical-align: 1px;
+      }
 
       .controls {
         display: grid;
@@ -728,6 +761,11 @@
       }
       .help-btn .help-q { font-family: "Jua", sans-serif; font-size: 20px; color: var(--accent); }
       .help-btn .help-label { font-size: 10.5px; font-weight: 800; }
+      /* Sound lives in the dpad's empty top-right corner, mirroring
+         방법 top-left, so the difficulty row has room for 챌린지. */
+      .dpad .sound-btn { grid-area: 1 / 3; color: var(--ink-soft); }
+      .dpad .sound-btn svg { width: 24px; height: 24px; }
+      .dpad .sound-btn[aria-pressed="false"] { opacity: 0.5; }
       .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%; min-width: 0; }
       .btn { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .board-status { word-break: keep-all; }
@@ -1031,7 +1069,13 @@
         .actions .btn svg { display: none; }
         .segmented { padding: 4px; gap: 4px; }
         .segmented button { min-height: 42px; padding: 6px 2px; font-size: 14px; white-space: nowrap; }
-        .icon-btn { width: 46px; flex-basis: 46px; }
+        /* The daily strip adds a row between controls and difficulty,
+           so the board gives up that height on short phones. */
+        .panel .daily-strip { order: 0; }
+        .panel .panel-row { order: 1; }
+        body.daily-running .layout {
+          --board-size: min(100%, 580px, max(220px, calc(100dvh - 374px - var(--bottom-padding, 0px))));
+        }
       }
       @media (max-width: 359px) {
         .mission { min-height: 44px; }
@@ -1044,8 +1088,9 @@
         .dpad .center .mini-cat > svg { width: 44px; height: 44px; }
         .actions .btn { font-size: 13px; }
         .segmented button { font-size: 13px; }
-        .icon-btn { width: 42px; flex-basis: 42px; }
         .chip { padding: 4px 8px; font-size: 12.5px; }
+        .daily-title { font-size: 15px; }
+        .daily-time { font-size: 13.5px; }
       }
       @media (prefers-reduced-motion: reduce) {
         .piece { transition-duration: 0.01s; }
@@ -1136,8 +1181,16 @@
             <button type="button" data-difficulty="easy">쉬움</button>
             <button type="button" data-difficulty="normal" class="active">보통</button>
             <button type="button" data-difficulty="hard">어려움</button>
+            <button type="button" data-difficulty="daily" aria-label="오늘의 챌린지">챌린지</button>
           </div>
-          <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="소리 켜기/끄기"></button>
+        </div>
+
+        <div class="daily-strip" id="dailyStrip" hidden>
+          <div class="daily-main">
+            <div class="daily-title" id="dailyTitle">오늘의 챌린지</div>
+            <div class="daily-sub" id="dailySub"></div>
+          </div>
+          <span class="daily-time" id="dailyTimeWrap" aria-label="걸린 시간"></span>
         </div>
 
         <div class="controls">
@@ -1147,6 +1200,7 @@
               <span class="help-label" aria-hidden="true">방법</span>
             </button>
             <button type="button" class="up" data-dir="up" aria-label="위로 미끄러뜨리기"></button>
+            <button type="button" class="sound-btn" id="soundBtn" aria-pressed="true" aria-label="소리 켜기/끄기"></button>
             <button type="button" class="left" data-dir="left" aria-label="왼쪽으로 미끄러뜨리기"></button>
             <div class="center"><div class="mini-cat" id="selectedCat" aria-hidden="true"></div></div>
             <button type="button" class="right" data-dir="right" aria-label="오른쪽으로 미끄러뜨리기"></button>
@@ -1219,6 +1273,21 @@
       </div>
     </div>
 
+    <div class="overlay" id="dailyOverlay" role="dialog" aria-modal="true" aria-labelledby="dailyTitle2">
+      <div class="overlay-card history-card">
+        <div class="history-head">
+          <h2 id="dailyTitle2">챌린지 내 기록</h2>
+          <button class="history-close" id="dailyCloseBtn" type="button" aria-label="내 기록 닫기"></button>
+        </div>
+        <p class="history-intro">날짜별 기록이에요. 적은 횟수, 그다음 짧은 시간이 좋은 기록이에요. 지금은 이 기기에 저장된 기록만 보여요.</p>
+        <ul class="result-list daily-list" id="dailyList"></ul>
+        <div class="overlay-actions">
+          <button class="btn" id="dailyCloseBtn2" type="button">닫기</button>
+          <button class="btn primary" id="dailyStartBtn" type="button">오늘 판 하기</button>
+        </div>
+      </div>
+    </div>
+
     <div class="overlay" id="shareOverlay" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
       <div class="overlay-card">
         <h2 id="shareTitle">이 판 링크</h2>
@@ -1270,7 +1339,12 @@
           { name: "고등어", body: "#7aa7c9", dark: "#3c6488", face: "#eef6fb", ear: "#ffc2cf", earOut: "#4a7396", stripes: true,  tint: "#c3dcee", accent: "#4a7fa8", eye: "#1e4d63", whisker: "#4a7396", muzzle: "#eef6fb" },
           { name: "까망",   body: "#3d434f", dark: "#23272f", face: "#98a2ae", ear: "#ff9fb0", earOut: "#5a6270", stripes: false, tint: "#b9c1cc", accent: "#3d434f", eye: "#ffb020", pupil: true, whisker: "#e8edf2", muzzle: "#98a2ae" },
           { name: "하양",   body: "#ffffff", dark: "#d96a82", face: "#ffe7ec", ear: "#ffb3c2", earOut: "#f6c3cf", stripes: false, tint: "#ffd7e0", accent: "#ef7d97", eye: "#2b7cd3", whisker: "#d98a9c", muzzle: "#ffe7ec" },
-          { name: "삼색",   body: "#fff6ea", dark: "#8a5a2b", face: "#ffffff", ear: "#ffc2cf", earOut: "#c08b4e", stripes: false, tint: "#f3ddba", accent: "#c47b3a", eyeL: "#2b7cd3", eyeR: "#e8a020", whisker: "#a97a4a", patches: true, muzzle: "#ffffff" }
+          { name: "삼색",   body: "#fff6ea", dark: "#8a5a2b", face: "#ffffff", ear: "#ffc2cf", earOut: "#c08b4e", stripes: false, tint: "#f3ddba", accent: "#c47b3a", eyeL: "#2b7cd3", eyeR: "#e8a020", whisker: "#a97a4a", patches: true, muzzle: "#ffffff" },
+          // Extra cats for the daily challenge's bigger board. Appended
+          // at the end so existing board codes keep their cat indices.
+          { name: "보라",   body: "#b49ae0", dark: "#7a5ca8", face: "#f1eafd", ear: "#ffc2cf", earOut: "#8f6fc0", stripes: false, tint: "#ddd0f5", accent: "#8f6fc0", eye: "#3d2a63", whisker: "#8f6fc0", muzzle: "#f1eafd" },
+          { name: "민트",   body: "#7fd1b9", dark: "#2f8a6e", face: "#e6f7f0", ear: "#ffb3a0", earOut: "#45a98a", stripes: true,  tint: "#c2eadd", accent: "#2f9e7e", eye: "#14503c", whisker: "#2f8a6e", muzzle: "#e6f7f0" },
+          { name: "밤",     body: "#a9714b", dark: "#6f4525", face: "#f3e2cf", ear: "#ffc2cf", earOut: "#8a5a36", stripes: false, tint: "#e3c8ab", accent: "#a9714b", eye: "#3a2410", whisker: "#8a5a36", muzzle: "#f3e2cf" }
         ];
         // Difficulty is the board's structure, not how many moves the answer takes:
         // board size, cat count, wall density, how exposed the target cell is,
@@ -1295,6 +1369,21 @@
             label: "어려움", n: 10, cats: 5, corners: 14, extra: 9, targetType: "open",
             limit: 110000, budget: 1300,
             hint: "츄르 사방이 열려 있고 벽도 촘촘해요. 여러 고양이를 차례로 세워야 해요.",
+            req: function (m) {
+              return m.backstopKind === "cat" && m.backstopMoved &&
+                     m.distinctBlockers >= 2 && m.blockerMoves >= 3 && m.targetMoves >= 3;
+            }
+          },
+          // 오늘의 챌린지: one board a day, same for everyone that day
+          // (date-seeded, see generateDailyBoard). Much wider than
+          // 어려움, one more cat, walls packed denser. Six cats rather
+          // than more on purpose: past six, the exact solver can only
+          // prove shallow answers in reasonable time, so the board
+          // would look harder while actually being easier.
+          daily: {
+            label: "오늘의 챌린지", n: 12, cats: 6, corners: 22, extra: 14, targetType: "open",
+            limit: 170000, budget: 2000,
+            hint: "하루 한 판이에요. 판이 넓고 벽도 촘촘해서, 받침 고양이를 차례로 세워야 해요.",
             req: function (m) {
               return m.backstopKind === "cat" && m.backstopMoved &&
                      m.distinctBlockers >= 2 && m.blockerMoves >= 3 && m.targetMoves >= 3;
@@ -1345,7 +1434,11 @@
           currentSource: "mine",
           currentBest: null,
           entryCounted: false,
-          mode: "normal"
+          mode: "normal",
+          // Non-null while playing a daily-challenge board:
+          // {dateKey, startedAt, finishedSeconds}. dateKey is null for
+          // a challenge board that arrived by link/code with no date.
+          challenge: null
         };
         var pieceEls = [];
 
@@ -1579,6 +1672,10 @@
         // BFS over (target cat, sorted other cats). Exact optimum when solved
         // within the expansion limit; "unknown" past it, never a wrong answer.
         // Returns {status, depth, path:[{from,to,di}], explored}.
+        // Seen states live in an open-addressing hash table keyed by the
+        // positions packed 8 bits each (two 32-bit words, up to 8 cats):
+        // a plain numeric key overflows 2^53 on the 12x12 daily board,
+        // and Set/Map keys were measurably slower at this size.
         function solve(board, positions, limit) {
           var n = board.n, base = n * n, ti = board.targetIdx, cats = positions.length;
           var t0 = positions[ti];
@@ -1596,49 +1693,72 @@
           states[0] = t0;
           for (i = 0; i < blockers.length; i++) states[1 + i] = blockers[i];
           parent[0] = -1;
-          var seen = new Set();
-          var k0 = states[0];
-          for (i = 1; i < cats; i++) k0 = k0 * base + states[i];
-          seen.add(k0);
+          var tableSize = 1024;
+          while (tableSize < cap * 2) tableSize *= 2;
+          var tK1 = new Int32Array(tableSize);
+          var tK2 = new Int32Array(tableSize);
+          var tUsed = new Uint8Array(tableSize);
+          var tMask = tableSize - 1;
+          function seenAdd(off) {
+            var k1 = 0, k2 = 0, j;
+            for (j = 0; j < cats; j++) {
+              if (j < 4) k1 |= states[off + j] << (j * 8);
+              else k2 |= states[off + j] << ((j - 4) * 8);
+            }
+            var h = (Math.imul(k1, 2654435761) ^ Math.imul(k2, 2246822519)) & tMask;
+            while (tUsed[h]) {
+              if (tK1[h] === k1 && tK2[h] === k2) return false;
+              h = (h + 1) & tMask;
+            }
+            tUsed[h] = 1; tK1[h] = k1; tK2[h] = k2;
+            return true;
+          }
+          seenAdd(0);
           var count = 1, head = 0, expanded = 0;
-          var all = new Array(cats), nb = new Array(cats - 1);
+          var occ = new Int32Array(base), stamp = 0;
+          var rays = board.rays;
           while (head < count) {
             var idx = head++, off = idx * cats;
             if (++expanded > limit) return { status: "unknown", explored: expanded };
-            for (i = 0; i < cats; i++) all[i] = states[off + i];
+            stamp++;
+            for (i = 0; i < cats; i++) occ[states[off + i]] = stamp;
             var d = depthA[idx];
             for (var ci = 0; ci < cats; ci++) {
+              var pos = states[off + ci];
               for (var di = 0; di < 4; di++) {
-                var end = slideEnd(board.rays, all[ci], di, all, ci);
-                if (end === all[ci]) continue;
-                var nt, nbLen = cats - 1;
+                var ray = rays[pos][di], end = pos;
+                for (var r = 0; r < ray.length; r++) {
+                  var c = ray[r];
+                  if (occ[c] === stamp) break;
+                  end = c;
+                }
+                if (end === pos) continue;
+                // Sliding straight back to the parent state is never new.
+                if (d > 0 && pos === moveTo[idx] && end === moveFrom[idx]) continue;
+                var noff = count * cats;
                 if (ci === 0) {
-                  nt = end;
-                  for (i = 0; i < nbLen; i++) nb[i] = all[1 + i];
+                  states[noff] = end;
+                  for (i = 1; i < cats; i++) states[noff + i] = states[off + i];
                 } else {
-                  nt = all[0];
-                  for (i = 0; i < nbLen; i++) nb[i] = all[1 + i];
-                  nb[ci - 1] = end;
-                  for (i = 1; i < nbLen; i++) {
-                    var v = nb[i], j = i - 1;
-                    while (j >= 0 && nb[j] > v) { nb[j + 1] = nb[j]; j--; }
-                    nb[j + 1] = v;
+                  states[noff] = states[off];
+                  for (i = 1; i < cats; i++) states[noff + i] = states[off + i];
+                  states[noff + ci] = end;
+                  for (i = 2; i < cats; i++) {
+                    var v = states[noff + i], j = i - 1;
+                    while (j >= 1 && states[noff + j] > v) {
+                      states[noff + j + 1] = states[noff + j]; j--;
+                    }
+                    states[noff + j + 1] = v;
                   }
                 }
-                var k = nt;
-                for (i = 0; i < nbLen; i++) k = k * base + nb[i];
-                if (seen.has(k)) continue;
-                seen.add(k);
-                var noff = count * cats;
-                states[noff] = nt;
-                for (i = 0; i < nbLen; i++) states[noff + 1 + i] = nb[i];
+                if (!seenAdd(noff)) continue;
                 parent[count] = idx;
-                moveFrom[count] = all[ci];
+                moveFrom[count] = pos;
                 moveTo[count] = end;
                 moveDir[count] = di;
                 depthA[count] = d + 1;
                 count++;
-                if (nt === board.target) {
+                if (states[noff] === board.target) {
                   var path = [], cur = count - 1;
                   while (parent[cur] >= 0) {
                     path.push({ from: moveFrom[cur], to: moveTo[cur], di: moveDir[cur] });
@@ -1712,18 +1832,21 @@
           return c;
         }
 
-        function randomBoard(cfg) {
+        // rng defaults to Math.random; the daily challenge passes a
+        // date-seeded rng so everyone gets the same board that day.
+        function randomBoard(cfg, rng) {
+          rng = rng || Math.random;
           var n = cfg.n, vW = new Set(), hW = new Set(), corners = [], tries = 0, i;
           while (corners.length < cfg.corners && tries++ < 500) {
-            var x = 1 + Math.floor(Math.random() * (n - 2));
-            var y = 1 + Math.floor(Math.random() * (n - 2));
+            var x = 1 + Math.floor(rng() * (n - 2));
+            var y = 1 + Math.floor(rng() * (n - 2));
             var close = false;
             for (i = 0; i < corners.length; i++) {
               if (Math.abs(corners[i].x - x) + Math.abs(corners[i].y - y) < 2) { close = true; break; }
             }
             if (close) continue;
-            var dx = Math.random() < 0.5 ? -1 : 1;
-            var dy = Math.random() < 0.5 ? -1 : 1;
+            var dx = rng() < 0.5 ? -1 : 1;
+            var dy = rng() < 0.5 ? -1 : 1;
             var vk = dx === 1 ? y * n + x : y * n + x - 1;
             var hk = dy === 1 ? y * n + x : (y - 1) * n + x;
             if (vW.has(vk) || hW.has(hk)) continue;
@@ -1731,8 +1854,8 @@
             corners.push({ x: x, y: y });
           }
           for (i = 0; i < cfg.extra; i++) {
-            if (Math.random() < 0.5) vW.add(Math.floor(Math.random() * n) * n + Math.floor(Math.random() * (n - 1)));
-            else hW.add(Math.floor(Math.random() * (n - 1)) * n + Math.floor(Math.random() * n));
+            if (rng() < 0.5) vW.add(Math.floor(rng() * n) * n + Math.floor(rng() * (n - 1)));
+            else hW.add(Math.floor(rng() * (n - 1)) * n + Math.floor(rng() * n));
           }
           // Target cell exposure is the core difficulty lever:
           // "half" = one wall side to lean on, "open" = no wall on any side,
@@ -1746,17 +1869,17 @@
             else if (cfg.targetType === "half" && aw === 1) cand.push(pos);
           }
           if (!cand.length) return null;
-          var target = cand[Math.floor(Math.random() * cand.length)];
+          var target = cand[Math.floor(rng() * cand.length)];
           var cells = [];
           for (var c = 0; c < n * n; c++) if (c !== target) cells.push(c);
           for (var s = cells.length - 1; s > 0; s--) {
-            var r = Math.floor(Math.random() * (s + 1));
+            var r = Math.floor(rng() * (s + 1));
             var tmp = cells[s]; cells[s] = cells[r]; cells[r] = tmp;
           }
           var board = {
             n: n, vW: vW, hW: hW, target: target,
             initial: cells.slice(0, cfg.cats),
-            targetIdx: Math.floor(Math.random() * cfg.cats),
+            targetIdx: Math.floor(rng() * cfg.cats),
             catCount: cfg.cats,
             optimal: null
           };
@@ -1806,8 +1929,315 @@
           }
         }
 
+        /* ---------- daily challenge ---------- */
+        // 하루 한 판: the board is generated from a date seed with a
+        // fixed number of candidate attempts (never a time budget), so
+        // every device derives the identical board that day. Only
+        // boards the exact solver proves solvable — with a known
+        // optimum for 정답/down — can be picked, and among the
+        // candidates the most structurally demanding one wins.
+        // Records live on this device keyed by date; there is no
+        // server yet, so the records list is this device's own history
+        // (the shape a future ranking would take: date, moves, time).
+        var DAILY_KEY = "miggeureom-daily-v1";
+        var DAILY_ATTEMPTS = 30;
+        var dailyStrip = document.getElementById("dailyStrip");
+        var dailyTitleEl = document.getElementById("dailyTitle");
+        var dailySubEl = document.getElementById("dailySub");
+        var dailyTimeWrap = document.getElementById("dailyTimeWrap");
+        var dailyClockId = null;
+        var dailyGenerating = false;
+        var dailyGenToken = 0;
+
+        function pad2(v) { return (v < 10 ? "0" : "") + v; }
+        function todayKey() {
+          var d = new Date();
+          return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+        }
+        function fmtDateKey(key) {
+          var p = key.split("-");
+          var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+          var days = ["일", "월", "화", "수", "목", "금", "토"];
+          return Number(p[1]) + "월 " + Number(p[2]) + "일 " + days[d.getDay()] + "요일";
+        }
+        function fmtClock(totalSec) {
+          totalSec = Math.max(0, Math.round(totalSec));
+          var h = Math.floor(totalSec / 3600);
+          var m = Math.floor((totalSec % 3600) / 60);
+          var s = totalSec % 60;
+          return h > 0 ? h + ":" + pad2(m) + ":" + pad2(s) : m + ":" + pad2(s);
+        }
+        function loadDailyStore() {
+          try {
+            var parsed = JSON.parse(window.localStorage.getItem(DAILY_KEY) || "{}");
+            return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+          } catch (e) { return {}; }
+        }
+        function saveDailyStore(store) {
+          try { window.localStorage.setItem(DAILY_KEY, JSON.stringify(store)); }
+          catch (e) { /* storage unavailable: records stay in memory only */ }
+        }
+        function dailyRecordFor(dateKey) {
+          if (!dateKey) return null;
+          var entry = loadDailyStore()[dateKey];
+          return entry && entry.best ? entry.best : null;
+        }
+        function dailyDateForCode(code) {
+          var store = loadDailyStore();
+          for (var key in store) {
+            if (store[key] && store[key].code === code) return key;
+          }
+          return null;
+        }
+
+        // FNV-1a hash + mulberry32: small, deterministic across browsers
+        // (Math.imul only), so the date seed means the same board
+        // everywhere.
+        function dailyRng(dateKey) {
+          var str = "miggeureom-daily-" + dateKey;
+          var h = 2166136261;
+          for (var i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          var a = h >>> 0;
+          return function () {
+            a |= 0; a = a + 0x6D2B79F5 | 0;
+            var t = Math.imul(a ^ a >>> 15, 1 | a);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+          };
+        }
+        function manhattan(n, a, b) {
+          return Math.abs(a % n - b % n) + Math.abs(((a / n) | 0) - ((b / n) | 0));
+        }
+        // Cheap structural filter before the expensive solve: the goal
+        // cat starts far from the churu and no blocker is already
+        // parked next to it as a free backstop.
+        function dailyPrefilter(board) {
+          if (manhattan(board.n, board.initial[board.targetIdx], board.target) < 6) return false;
+          for (var i = 0; i < board.initial.length; i++) {
+            if (i === board.targetIdx) continue;
+            if (manhattan(board.n, board.initial[i], board.target) <= 1) return false;
+          }
+          return true;
+        }
+        function dailyScore(m, depth) {
+          return (m.backstopKind === "cat" ? 4 : 0) + (m.backstopMoved ? 3 : 0) +
+                 (m.backstopChain ? 2 : 0) + m.distinctBlockers * 3 +
+                 m.blockerMoves * 2 + m.targetMoves + m.targetTurns + depth * 2;
+        }
+        // Generates today's board in small slices so the loading card
+        // can paint and the page stays responsive; slicing does not
+        // affect the result, which depends only on the seeded rng.
+        function generateDailyBoard(dateKey, token, done) {
+          var cfg = DIFFICULTY.daily;
+          var rng = dailyRng(dateKey);
+          var attempts = 0, draws = 0, best = null, bestScore = -1;
+          function finish() {
+            if (token !== dailyGenToken) return;
+            done(best);
+          }
+          function slice() {
+            if (token !== dailyGenToken) return;
+            var inSlice = 0;
+            while (attempts < DAILY_ATTEMPTS && draws < 600) {
+              var board = randomBoard(cfg, rng);
+              draws++;
+              if (!board || trivialBoard(board) || !dailyPrefilter(board)) continue;
+              attempts++;
+              inSlice++;
+              var res = solve(board, board.initial, cfg.limit);
+              if (res.status === "solved") {
+                var m = solutionMetrics(board, res);
+                board.optimal = res.depth;
+                var sc = dailyScore(m, res.depth);
+                if (sc > bestScore) { bestScore = sc; best = board; }
+                // A genuinely demanding board: stop early rather than
+                // burn the whole attempt budget every morning.
+                if (res.depth >= 8 && m.blockerMoves >= 3 &&
+                    m.distinctBlockers >= 2 &&
+                    m.backstopKind === "cat" && m.backstopMoved) {
+                  finish();
+                  return;
+                }
+              }
+              if (inSlice >= 1) break;
+            }
+            if (attempts >= DAILY_ATTEMPTS || draws >= 600) {
+              if (best) { finish(); return; }
+              // No solvable candidate yet (very unlikely): keep drawing
+              // from the same seeded sequence until one proves solvable.
+              draws = 0;
+              attempts = 0;
+            }
+            setTimeout(slice, 0);
+          }
+          slice();
+        }
+
+        function challengeElapsedSec() {
+          var ch = state.challenge;
+          if (!ch || !ch.startedAt) return 0;
+          if (ch.finishedSeconds !== null) return ch.finishedSeconds;
+          return (Date.now() - ch.startedAt) / 1000;
+        }
+        function renderDailyTime() {
+          dailyTimeWrap.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+            '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.3"/>' +
+            '<path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="2.3" ' +
+            'stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+            "<b>" + fmtClock(challengeElapsedSec()) + "</b>";
+        }
+        function stopDailyClock() {
+          if (dailyClockId) { clearInterval(dailyClockId); dailyClockId = null; }
+        }
+        function updateDailyStrip() {
+          var ch = state.challenge;
+          document.body.classList.toggle("daily-running", !!ch);
+          if (!ch) {
+            dailyStrip.hidden = true;
+            stopDailyClock();
+            return;
+          }
+          dailyStrip.hidden = false;
+          dailyTitleEl.textContent = ch.dateKey
+            ? fmtDateKey(ch.dateKey) + " · 오늘의 챌린지"
+            : "챌린지 판";
+          var record = dailyRecordFor(ch.dateKey);
+          if (record) {
+            dailySubEl.textContent = "내 기록 " + record.moves + "번 · " +
+              fmtClock(record.seconds) +
+              (ch.dateKey && ch.dateKey !== todayKey() ? " · 지난 날짜 판" : "");
+          } else if (ch.dateKey && ch.dateKey !== todayKey()) {
+            dailySubEl.textContent = "지난 날짜의 챌린지 판이에요";
+          } else {
+            dailySubEl.textContent = "12×12 · 고양이 6마리 · 하루 한 판";
+          }
+          renderDailyTime();
+          stopDailyClock();
+          if (ch.finishedSeconds === null) {
+            dailyClockId = setInterval(renderDailyTime, 500);
+          }
+        }
+        function exitChallenge() {
+          state.challenge = null;
+          updateDailyStrip();
+        }
+        function cancelDailyGeneration() {
+          if (!dailyGenerating) return;
+          dailyGenToken++;
+          dailyGenerating = false;
+          loadingOverlay.classList.remove("show");
+        }
+        function startDaily() {
+          if (timerRun || dailyGenerating) return;
+          var dateKey = todayKey();
+          if (state.challenge && state.challenge.dateKey === dateKey && state.board) return;
+          var store = loadDailyStore();
+          var cached = store[dateKey];
+          if (cached && cached.code) {
+            var decoded = decodeBoard(cached.code, false);
+            if (decoded) {
+              decoded.board.optimal =
+                typeof cached.optimal === "number" ? cached.optimal : null;
+              state.difficulty = "daily";
+              syncDifficultyUI();
+              state.boardNo += 1;
+              setupBoard(decoded.board, {
+                code: cached.code, source: "mine",
+                challenge: { dateKey: dateKey, startedAt: null, finishedSeconds: null }
+              });
+              clearHashCode();
+              var record = dailyRecordFor(dateKey);
+              setStatus(record
+                ? "오늘의 챌린지예요. 내 기록 <strong>" + record.moves + "번 · " +
+                  fmtClock(record.seconds) + "</strong>"
+                : "오늘의 챌린지예요. 하루 한 판, 모두 같은 판이에요.", 3600);
+              return;
+            }
+          }
+          dailyGenerating = true;
+          var token = ++dailyGenToken;
+          document.getElementById("loadingText").innerHTML =
+            "오늘의 챌린지 만드는 중…<small>하루 한 판, 모두 같은 판을 신중하게 고르고 있어요</small>";
+          loadingOverlay.classList.add("show");
+          // Let the loading card paint before the first solving slice.
+          setTimeout(function () {
+            generateDailyBoard(dateKey, token, function (board) {
+              dailyGenerating = false;
+              loadingOverlay.classList.remove("show");
+              if (!board) return;
+              var code = encodeBoard(board, "daily");
+              var fresh = loadDailyStore();
+              fresh[dateKey] = fresh[dateKey] || {};
+              fresh[dateKey].code = code;
+              fresh[dateKey].optimal = board.optimal;
+              saveDailyStore(fresh);
+              state.difficulty = "daily";
+              syncDifficultyUI();
+              state.boardNo += 1;
+              setupBoard(board, {
+                code: code, source: "mine",
+                challenge: { dateKey: dateKey, startedAt: null, finishedSeconds: null }
+              });
+              clearHashCode();
+              setStatus("오늘의 챌린지예요. 하루 한 판, 모두 같은 판이에요.", 3600);
+            });
+          }, 40);
+        }
+
+        /* ---------- daily records list ---------- */
+        var dailyOverlay = document.getElementById("dailyOverlay");
+        var dailyList = document.getElementById("dailyList");
+        function renderDailyRecords() {
+          var store = loadDailyStore();
+          var today = todayKey();
+          var keys = Object.keys(store).filter(function (k) {
+            return store[k] && store[k].best;
+          }).sort().reverse();
+          dailyList.innerHTML = "";
+          if (!keys.length) {
+            var empty = document.createElement("li");
+            empty.className = "skipped";
+            empty.textContent = "아직 완료한 챌린지가 없어요. 오늘 판부터 시작해 보세요.";
+            dailyList.appendChild(empty);
+          }
+          keys.forEach(function (key) {
+            var entry = store[key], best = entry.best;
+            var li = document.createElement("li");
+            var verdict = typeof best.optimal === "number"
+              ? (best.moves <= best.optimal
+                  ? '<span class="verdict-badge perfect">정답</span>'
+                  : '<span class="verdict-badge down">down ↓</span>')
+              : "";
+            var sub = [];
+            if (typeof best.optimal === "number") sub.push("정답 " + best.optimal + "번");
+            if (best.hints) sub.push("힌트 " + best.hints + "번");
+            if (entry.wins > 1) sub.push("완료 " + entry.wins + "번");
+            li.innerHTML =
+              '<span class="r-main"><span class="r-date">' + fmtDateKey(key) + "</span>" +
+              (key === today ? '<span class="today-badge">오늘</span>' : "") +
+              (sub.length ? '<span class="r-sub">' + sub.join(" · ") + "</span>" : "") +
+              "</span>" + verdict +
+              '<span class="r-score">' + best.moves + "번 · " + fmtClock(best.seconds) + "</span>";
+            dailyList.appendChild(li);
+          });
+          var startBtn = document.getElementById("dailyStartBtn");
+          var inToday = state.challenge && state.challenge.dateKey === today;
+          startBtn.textContent = inToday ? "오늘 판으로" : "오늘 판 하기";
+        }
+        function openDailyRecords() {
+          winOverlay.classList.remove("show");
+          renderDailyRecords();
+          dailyOverlay.classList.add("show");
+          document.getElementById("dailyCloseBtn").focus();
+        }
+        function closeDailyRecords() { dailyOverlay.classList.remove("show"); }
+
         /* ---------- board code, history, sharing ---------- */
-        var DIFF_KEYS = ["easy", "normal", "hard"];
+        var DIFF_KEYS = ["easy", "normal", "hard", "daily"];
         var HISTORY_KEY = "miggeureom-history-v1";
         var historyOverlay = document.getElementById("historyOverlay");
         var historyList = document.getElementById("historyList");
@@ -1842,18 +2272,28 @@
         // MP2 bit-packs the board (wall bitmaps instead of JSON lists) so the
         // code stays short enough to ride inside the share link itself (see
         // shareUrl). MP1 codes from older shares and saved history still
-        // decode below.
+        // decode below. MP3 widens the fields for the 12x12 daily board
+        // (MP2 caps at 10x10, 5 cats, positions under 128).
         function encodeBoard(board, difficulty) {
           var n = board.n, bits = [], k;
           function push(v, len) {
             for (var i = len - 1; i >= 0; i--) bits.push((v >> i) & 1);
           }
+          var wide = difficulty === "daily" || n > 10 || board.initial.length > 5;
           push(Math.max(0, DIFF_KEYS.indexOf(difficulty)), 2);
-          push(n - 8, 2);
-          push(board.initial.length - 4, 1);
-          push(board.targetIdx, 3);
-          push(board.target, 7);
-          board.initial.forEach(function (pos) { push(pos, 7); });
+          if (wide) {
+            push(n - 8, 3);
+            push(board.initial.length - 4, 3);
+            push(board.targetIdx, 3);
+            push(board.target, 8);
+            board.initial.forEach(function (pos) { push(pos, 8); });
+          } else {
+            push(n - 8, 2);
+            push(board.initial.length - 4, 1);
+            push(board.targetIdx, 3);
+            push(board.target, 7);
+            board.initial.forEach(function (pos) { push(pos, 7); });
+          }
           for (k = 0; k < n * n; k++) {
             if (k % n !== n - 1) push(board.vW.has(k) ? 1 : 0, 1);
           }
@@ -1864,21 +2304,21 @@
             for (var j = 0; j < 8; j++) byte = (byte << 1) | (bits[b + j] || 0);
             bytes.push(byte);
           }
-          return "MP2-" + btoa(String.fromCharCode.apply(null, bytes))
+          return (wide ? "MP3-" : "MP2-") + btoa(String.fromCharCode.apply(null, bytes))
             .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         }
         function extractCode(text) {
           if (!text) return null;
-          var m = String(text).match(/MP[12]-[A-Za-z0-9_-]+/);
+          var m = String(text).match(/MP[123]-[A-Za-z0-9_-]+/);
           return m ? m[0] : null;
         }
         function isIntIn(v, lo, hi) {
           return typeof v === "number" && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi;
         }
         function buildDecoded(n, diffIdx, target, targetIdx, vW, hW, initial, verify) {
-          if (!isIntIn(n, 8, 10) || !isIntIn(diffIdx, 0, 2)) return null;
+          if (!isIntIn(n, 8, 13) || !isIntIn(diffIdx, 0, 3)) return null;
           if (!isIntIn(target, 0, n * n - 1)) return null;
-          if (!Array.isArray(initial) || initial.length < 4 || initial.length > 5) return null;
+          if (!Array.isArray(initial) || initial.length < 4 || initial.length > 8) return null;
           if (!isIntIn(targetIdx, 0, initial.length - 1)) return null;
           if (!Array.isArray(vW) || !Array.isArray(hW)) return null;
           var seenPos = {}, i, k;
@@ -1912,7 +2352,8 @@
             // A snapshot shared mid-game may be a position the sender
             // slid into a dead end. It still opens exactly as shared;
             // optimal just stays unknown and the hint says so.
-            var res = solve(board, board.initial, 220000);
+            var res = solve(board, board.initial,
+              board.catCount > 5 ? 300000 : 220000);
             if (res.status === "solved") board.optimal = res.depth;
           }
           return { board: board, difficulty: board.difficulty };
@@ -1928,7 +2369,8 @@
               return buildDecoded(arr[1], arr[2], arr[3], arr[4],
                 arr[5], arr[6], arr[7], verify);
             }
-            if (code.indexOf("MP2-") !== 0) return null;
+            var wide = code.indexOf("MP3-") === 0;
+            if (!wide && code.indexOf("MP2-") !== 0) return null;
             var bits = [], i, j;
             for (i = 0; i < raw.length; i++) {
               for (j = 7; j >= 0; j--) bits.push((raw.charCodeAt(i) >> j) & 1);
@@ -1940,9 +2382,11 @@
               for (var t = 0; t < len; t++) v = (v << 1) | bits[at++];
               return v;
             }
-            var diffIdx = read(2), n = 8 + read(2), catCount = 4 + read(1);
-            var targetIdx = read(3), target = read(7), initial = [], k;
-            for (i = 0; i < catCount; i++) initial.push(read(7));
+            var diffIdx = read(2);
+            var n = 8 + read(wide ? 3 : 2);
+            var catCount = 4 + read(wide ? 3 : 1);
+            var targetIdx = read(3), target = read(wide ? 8 : 7), initial = [], k;
+            for (i = 0; i < catCount; i++) initial.push(read(wide ? 8 : 7));
             var vW = [], hW = [];
             for (k = 0; k < n * n; k++) {
               if (k % n !== n - 1 && read(1)) vW.push(k);
@@ -2022,9 +2466,10 @@
           var entries = historyEntries.slice().sort(function (a, b) {
             return b.lastPlayedAt - a.lastPlayedAt;
           });
-          // Group by difficulty (쉬움 / 보통 / 어려움). Shared boards land in
-          // the section their code declares; empty sections are hidden.
-          var groups = { easy: [], normal: [], hard: [] };
+          // Group by difficulty (쉬움 / 보통 / 어려움 / 오늘의 챌린지).
+          // Shared boards land in the section their code declares;
+          // empty sections are hidden.
+          var groups = { easy: [], normal: [], hard: [], daily: [] };
           var shown = 0;
           entries.forEach(function (entry) {
             var decoded = decodeBoard(entry.code, false);
@@ -2080,7 +2525,9 @@
 
               var caption = document.createElement("div");
               caption.className = "history-caption";
+              var dailyDate = diff === "daily" ? dailyDateForCode(entry.code) : null;
               caption.innerHTML =
+                (dailyDate ? fmtDateKey(dailyDate).replace(/요일$/, "") + " · " : "") +
                 (entry.best ? "최고 <b>" + entry.best + "번</b>" : "아직 성공 전");
               wrap.appendChild(caption);
 
@@ -2220,6 +2667,7 @@
         }
         function loadCode(raw, source, opts) {
           if (timerRun && !timerRun.finished) return false;
+          cancelDailyGeneration();
           opts = opts || {};
           var code = extractCode(raw);
           var decoded = code ? decodeBoard(code, true) : null;
@@ -2235,7 +2683,13 @@
           state.difficulty = decoded.difficulty;
           syncDifficultyUI();
           if (!opts.initial) state.boardNo += 1;
-          setupBoard(decoded.board, { source: source, code: code });
+          // A challenge board arriving by link/code still plays as a
+          // challenge (timer, strip); it only writes a dated record
+          // when its code matches a known date's board.
+          var challenge = decoded.difficulty === "daily"
+            ? { dateKey: dailyDateForCode(code), startedAt: null, finishedSeconds: null }
+            : null;
+          setupBoard(decoded.board, { source: source, code: code, challenge: challenge });
           ensureCurrentEntry();
           setHashCode(code);
           closeHistory();
@@ -2395,6 +2849,7 @@
 
         function setupBoard(board, opts) {
           opts = opts || {};
+          state.challenge = opts.challenge || null;
           board.difficulty = board.difficulty || state.difficulty;
           state.currentCode = opts.code || encodeBoard(board, state.difficulty);
           state.currentSource = opts.source || "mine";
@@ -2434,6 +2889,8 @@
           renderWalls(board);
           buildPieces();
           renderPieces(false);
+          updateDailyStrip();
+          renderActionButtons();
           if (opts.timer) {
             setStatus("");
           } else if (state.currentSource === "shared") {
@@ -2449,6 +2906,11 @@
 
         function newBoard() {
           if (timerRun) { skipTimerBoard(); return; }
+          if (dailyGenerating) return;
+          // In the daily challenge the 새 판 자리 is 내 기록 (see
+          // renderActionButtons); leaving goes through a difficulty tap.
+          if (state.challenge) { openDailyRecords(); return; }
+          if (state.difficulty === "daily") state.difficulty = "normal";
           document.getElementById("loadingText").textContent = "새 판 만드는 중…";
           loadingOverlay.classList.add("show");
           setTimeout(function () {
@@ -2482,6 +2944,11 @@
           state.entryCounted = false;
           var entry = findEntry(state.currentCode);
           state.currentBest = entry ? entry.best : null;
+          if (state.challenge) {
+            state.challenge.startedAt = null;
+            state.challenge.finishedSeconds = null;
+            updateDailyStrip();
+          }
           renderPieces(false);
           setStatus("");
           updateHud();
@@ -2524,6 +2991,12 @@
           state.history.push(state.positions.slice());
           state.positions[i] = res.end;
           state.moves += 1;
+          // The challenge clock starts on the first real move, so
+          // studying the board first costs nothing.
+          if (state.challenge && !state.challenge.startedAt) {
+            state.challenge.startedAt = Date.now();
+            renderDailyTime();
+          }
           if (!timerRun) ensureCurrentEntry();
           clearHint();
           forgetHint();
@@ -2599,7 +3072,50 @@
             : firstBest ? "<br>이 판 최고 기록으로 저장했어요."
             : prevBest ? "<br>내 최고 기록은 " + prevBest + "번이에요." : "";
           var hintNote = state.hints > 0 ? "<br>힌트 " + state.hints + "번 사용" : "";
-          winText.innerHTML = "<b>" + cat.name + "</b> 고양이가 <b>" + state.moves + "번</b> 만에 츄르에 닿았어요." + headline + bestNote + hintNote;
+          var winTitle = document.getElementById("winTitle");
+          var nextBtnEl = document.getElementById("nextBtn");
+          if (state.challenge) {
+            var ch = state.challenge;
+            ch.finishedSeconds = Math.max(1, Math.round(challengeElapsedSec()));
+            var seconds = ch.finishedSeconds;
+            var recordNote = "";
+            if (ch.dateKey && ch.dateKey === todayKey()) {
+              var store = loadDailyStore();
+              var day = store[ch.dateKey] || {};
+              var prevRecord = day.best || null;
+              day.wins = (day.wins || 0) + 1;
+              if (!day.code) { day.code = state.currentCode; day.optimal = optimal; }
+              var better = !prevRecord || state.moves < prevRecord.moves ||
+                (state.moves === prevRecord.moves && seconds < prevRecord.seconds);
+              if (better) {
+                day.best = {
+                  moves: state.moves, seconds: seconds,
+                  hints: state.hints, optimal: optimal, at: Date.now()
+                };
+                recordNote = prevRecord
+                  ? "<br>내 기록을 새로 세웠어요!"
+                  : "<br>오늘 기록으로 저장했어요.";
+              } else {
+                recordNote = "<br>내 기록은 " + prevRecord.moves + "번 · " +
+                  fmtClock(prevRecord.seconds) + "이에요.";
+              }
+              store[ch.dateKey] = day;
+              saveDailyStore(store);
+            }
+            updateDailyStrip();
+            winTitle.textContent = "오늘의 챌린지 완료!";
+            nextBtnEl.textContent = "내 기록 보기";
+            var dateNote = ch.dateKey ? "<b>" + fmtDateKey(ch.dateKey) + "</b> 챌린지를 " : "";
+            var optimalNote = optimal === null ? ""
+              : diff === 0 ? "<br>정답 횟수예요!"
+              : "<br>정답은 " + optimal + "번이에요.";
+            winText.innerHTML = dateNote + "<b>" + state.moves + "번</b> · <b>" +
+              fmtClock(seconds) + "</b> 만에 풀었어요." + optimalNote + recordNote + hintNote;
+          } else {
+            winTitle.textContent = "츄르 도착!";
+            nextBtnEl.textContent = "새 판 하기";
+            winText.innerHTML = "<b>" + cat.name + "</b> 고양이가 <b>" + state.moves + "번</b> 만에 츄르에 닿았어요." + headline + bestNote + hintNote;
+          }
           setStatus("");
           updateHud();
           setTimeout(function () { winOverlay.classList.add("show"); }, 450);
@@ -2659,6 +3175,14 @@
           state.positions = state.history.pop();
           state.moves = Math.max(0, state.moves - 1);
           state.won = false;
+          if (state.challenge && state.challenge.finishedSeconds !== null) {
+            // Undoing the winning move resumes the challenge clock
+            // from where it stopped.
+            state.challenge.startedAt =
+              Date.now() - state.challenge.finishedSeconds * 1000;
+            state.challenge.finishedSeconds = null;
+            updateDailyStrip();
+          }
           winOverlay.classList.remove("show");
           targetCellEl.classList.remove("won");
           pieceEls.forEach(function (el) { el.classList.remove("celebrate"); });
@@ -2682,7 +3206,8 @@
           var alreadyShown = state.hintKey === key && !!hintLayer.firstChild;
           setStatus("힌트 찾는 중…");
           setTimeout(function () {
-            var result = solve(state.board, state.positions, 160000);
+            var result = solve(state.board, state.positions,
+              state.board.catCount > 5 ? 340000 : 160000);
             if (result.status === "unsolvable") {
               setStatus("여기선 못 닿아요. 되돌려 보세요.", 3200);
               return;
@@ -2748,7 +3273,8 @@
           }
           setStatus("정답 찾는 중…");
           setTimeout(function () {
-            var result = solve(state.board, state.board.initial, 220000);
+            var result = solve(state.board, state.board.initial,
+              state.board.catCount > 5 ? 340000 : 220000);
             if (result.status === "solved") {
               state.board.optimal = result.depth;
               state.answerShown = true;
@@ -2821,7 +3347,9 @@
         }
         function openTimerSetup() {
           if (timerRun) return;
-          timerSetup.difficulty = state.difficulty;
+          cancelDailyGeneration();
+          timerSetup.difficulty =
+            state.difficulty === "daily" ? "normal" : state.difficulty;
           state.mode = "timer";
           syncModeUI();
           renderTimerSetup();
@@ -2833,11 +3361,18 @@
           if (toNormal) { state.mode = "normal"; syncModeUI(); }
         }
         function renderActionButtons() {
+          if (typeof restartBtn === "undefined" || !restartBtn) return;
           if (timerRun) {
             restartBtn.innerHTML = "건너뛰기";
             restartBtn.classList.add("primary");
             newBtn.innerHTML = "그만하기";
             newBtn.classList.remove("primary");
+          } else if (state.challenge) {
+            // 하루 한 판이라 새 판은 없고, 그 자리는 내 기록이 차지해요.
+            restartBtn.innerHTML = ICONS.restart + "다시 시작";
+            restartBtn.classList.remove("primary");
+            newBtn.innerHTML = ICONS.list + "내 기록";
+            newBtn.classList.add("primary");
           } else {
             restartBtn.innerHTML = ICONS.restart + "다시 시작";
             restartBtn.classList.remove("primary");
@@ -2863,6 +3398,7 @@
             startBtn.textContent = "시작";
             closeTimerSetup(false);
             timerResultOverlay.classList.remove("show");
+            exitChallenge();
             state.mode = "timer";
             state.difficulty = timerSetup.difficulty;
             syncModeUI();
@@ -3271,7 +3807,20 @@
           else newBoard();
         });
         document.getElementById("retryBtn").addEventListener("click", resetBoard);
-        document.getElementById("nextBtn").addEventListener("click", newBoard);
+        document.getElementById("nextBtn").addEventListener("click", function () {
+          if (state.challenge) openDailyRecords();
+          else newBoard();
+        });
+        document.getElementById("dailyCloseBtn").innerHTML = ICONS.close;
+        document.getElementById("dailyCloseBtn").addEventListener("click", closeDailyRecords);
+        document.getElementById("dailyCloseBtn2").addEventListener("click", closeDailyRecords);
+        dailyOverlay.addEventListener("click", function (ev) {
+          if (ev.target === dailyOverlay) closeDailyRecords();
+        });
+        document.getElementById("dailyStartBtn").addEventListener("click", function () {
+          closeDailyRecords();
+          startDaily();
+        });
 
         answerBtn.innerHTML = ICONS.answer + "정답 보기";
         answerBtn.addEventListener("click", showAnswer);
@@ -3359,11 +3908,16 @@
         document.querySelectorAll("[data-difficulty]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             if (timerRun) return;
-            if (btn.dataset.difficulty === state.difficulty && state.board) return;
+            cancelDailyGeneration();
+            if (btn.dataset.difficulty === "daily") {
+              startDaily();
+              return;
+            }
+            if (btn.dataset.difficulty === state.difficulty && state.board &&
+                !state.challenge) return;
+            exitChallenge();
             state.difficulty = btn.dataset.difficulty;
-            document.querySelectorAll("[data-difficulty]").forEach(function (b) {
-              b.classList.toggle("active", b === btn);
-            });
+            syncDifficultyUI();
             newBoard();
           });
         });
@@ -3413,6 +3967,10 @@
             if (ev.key === "Escape") closeHistory();
             return;
           }
+          if (dailyOverlay.classList.contains("show")) {
+            if (ev.key === "Escape") closeDailyRecords();
+            return;
+          }
           if (timerSetupOverlay.classList.contains("show")) {
             if (ev.key === "Escape") closeTimerSetup(true);
             return;
@@ -3426,13 +3984,13 @@
           var keyMap = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
                          w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
           if (keyMap[ev.key]) { ev.preventDefault(); move(keyMap[ev.key]); }
-          else if (ev.key >= "1" && ev.key <= "5" &&
+          else if (ev.key >= "1" && ev.key <= "8" &&
                    Number(ev.key) - 1 < state.positions.length) {
             selectPiece(Number(ev.key) - 1);
           }
           else if (ev.key === "u" || ev.key === "U") undo();
           else if (ev.key === "r" || ev.key === "R") { if (!timerRun) resetBoard(); }
-          else if (ev.key === "n" || ev.key === "N") newBoard();
+          else if (ev.key === "n" || ev.key === "N") { if (!state.challenge) newBoard(); }
           else if (ev.key === "h" || ev.key === "H") showHint();
         });
 
