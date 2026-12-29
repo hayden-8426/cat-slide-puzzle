@@ -707,6 +707,84 @@
       .daily-list { max-height: 46dvh; }
       .daily-list .r-date { font-weight: 800; }
       .daily-list .r-sub { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
+
+      /* Challenge cover: the board stays hidden until 시작 is pressed,
+         and the clock starts at that press — studying the board is
+         part of the recorded time, so nobody gets a free look first.
+         The checker behind the card is generic, not the real board. */
+      .challenge-cover {
+        position: absolute; inset: 0; z-index: 9;
+        display: grid; place-items: center;
+        padding: 18px;
+        background:
+          repeating-conic-gradient(var(--tile-a) 0% 25%, var(--tile-b) 0% 50%);
+        background-size: calc(200% / 12) calc(200% / 12);
+      }
+      .challenge-cover[hidden] { display: none; }
+      .challenge-cover-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 22px 24px 16px;
+        text-align: center;
+        max-width: 330px; width: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+      }
+      .challenge-cover-date {
+        font-size: 13px; font-weight: 800; color: var(--accent);
+        letter-spacing: 0.02em;
+      }
+      .challenge-cover-card h2 {
+        font-family: "Jua", sans-serif; font-weight: 400;
+        font-size: 31px; line-height: 1.15; margin: 3px 0 8px;
+      }
+      .challenge-cover-art {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        margin: 2px 0 10px;
+      }
+      .challenge-cover-pic { width: 62px; height: 62px; display: grid; place-items: center; }
+      .challenge-cover-pic > svg {
+        width: 100%; height: 100%; display: block;
+        filter: drop-shadow(0 3px 3px rgba(70, 45, 20, 0.22));
+      }
+      .challenge-cover-arrow { width: 28px; display: grid; place-items: center; color: var(--accent); }
+      .challenge-cover-arrow svg { width: 28px; height: auto; display: block; }
+      .challenge-cover-card p {
+        margin: 0 0 14px; color: var(--ink-soft);
+        font-size: 15.5px; line-height: 1.55; word-break: keep-all;
+      }
+      .challenge-cover-record {
+        display: inline-block;
+        margin: -4px 0 14px !important;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: #fdeeda; border: 1px solid #f6d3ae;
+        color: #b85c14 !important;
+        font-size: 13.5px !important; font-weight: 700;
+      }
+      .challenge-cover-record[hidden] { display: none; }
+      @media (prefers-color-scheme: dark) {
+        .challenge-cover-record { background: #40301c; border-color: #5c452a; color: #f5b878 !important; }
+      }
+      .challenge-start-btn { width: 100%; min-height: 54px; font-size: 17px; }
+      .challenge-later-btn {
+        border: 0; background: transparent; color: var(--ink-soft);
+        font-size: 14px; font-weight: 700;
+        padding: 10px 12px 4px;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      @media (max-width: 560px) {
+        .challenge-cover { padding: 12px; }
+        .challenge-cover-card { padding: 15px 18px 10px; }
+        .challenge-cover-card h2 { font-size: 25px; margin-bottom: 4px; }
+        .challenge-cover-pic { width: 46px; height: 46px; }
+        .challenge-cover-arrow, .challenge-cover-arrow svg { width: 21px; }
+        .challenge-cover-art { margin-bottom: 6px; }
+        .challenge-cover-card p { font-size: 14.5px; margin-bottom: 11px; }
+        .challenge-start-btn { min-height: 49px; font-size: 16px; }
+      }
       .today-badge {
         font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
         background: var(--accent); color: #fff; margin-left: 6px; vertical-align: 1px;
@@ -1150,6 +1228,18 @@
           <div id="pieceLayer"></div>
           <div id="hintLayer"></div>
           <div id="fxLayer"></div>
+          <div class="challenge-cover" id="challengeCover" hidden role="dialog"
+               aria-labelledby="challengeCoverTitle" aria-describedby="challengeCoverText">
+            <div class="challenge-cover-card">
+              <div class="challenge-cover-date" id="challengeCoverDate"></div>
+              <h2 id="challengeCoverTitle">오늘의 챌린지</h2>
+              <div class="challenge-cover-art" id="challengeCoverArt" aria-hidden="true"></div>
+              <p id="challengeCoverText">시작 버튼을 누르면 바로 시작돼요.<br>보는 동안에도 시간이 가요.</p>
+              <p class="challenge-cover-record" id="challengeCoverRecord" hidden></p>
+              <button class="btn primary challenge-start-btn" id="challengeStartBtn" type="button">시작하기</button>
+              <button class="challenge-later-btn" id="challengeLaterBtn" type="button">나중에 하기</button>
+            </div>
+          </div>
           <div class="overlay" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
             <div class="overlay-card">
               <div class="verdict" id="winVerdict"></div>
@@ -1436,8 +1526,10 @@
           entryCounted: false,
           mode: "normal",
           // Non-null while playing a daily-challenge board:
-          // {dateKey, startedAt, finishedSeconds}. dateKey is null for
-          // a challenge board that arrived by link/code with no date.
+          // {dateKey, startedAt, finishedSeconds, covered}. dateKey is
+          // null for a challenge board that arrived by link/code with
+          // no date. covered keeps the board hidden until 시작 is
+          // pressed; that press is what starts the clock.
           challenge: null
         };
         var pieceEls = [];
@@ -1945,6 +2037,12 @@
         var dailyTitleEl = document.getElementById("dailyTitle");
         var dailySubEl = document.getElementById("dailySub");
         var dailyTimeWrap = document.getElementById("dailyTimeWrap");
+        var challengeCover = document.getElementById("challengeCover");
+        var challengeCoverDate = document.getElementById("challengeCoverDate");
+        var challengeCoverTitle = document.getElementById("challengeCoverTitle");
+        var challengeCoverArt = document.getElementById("challengeCoverArt");
+        var challengeCoverRecord = document.getElementById("challengeCoverRecord");
+        var challengeStartBtn = document.getElementById("challengeStartBtn");
         var dailyClockId = null;
         var dailyGenerating = false;
         var dailyGenToken = 0;
@@ -2106,7 +2204,12 @@
             ? fmtDateKey(ch.dateKey) + " · 오늘의 챌린지"
             : "챌린지 판";
           var record = dailyRecordFor(ch.dateKey);
-          if (record) {
+          if (ch.covered) {
+            dailySubEl.textContent = record
+              ? "내 기록 " + record.moves + "번 · " + fmtClock(record.seconds) +
+                " · 시작 전이에요"
+              : "시작 전이에요 · 12×12 · 고양이 6마리";
+          } else if (record) {
             dailySubEl.textContent = "내 기록 " + record.moves + "번 · " +
               fmtClock(record.seconds) +
               (ch.dateKey && ch.dateKey !== todayKey() ? " · 지난 날짜 판" : "");
@@ -2117,12 +2220,71 @@
           }
           renderDailyTime();
           stopDailyClock();
-          if (ch.finishedSeconds === null) {
+          if (ch.startedAt && ch.finishedSeconds === null) {
             dailyClockId = setInterval(renderDailyTime, 500);
           }
         }
+        function challengeCovered() {
+          return !!(state.challenge && state.challenge.covered);
+        }
+        // The cover is the challenge's starting gate: the board is
+        // rendered underneath but never shown (and move/hint/answer/
+        // history are all guarded) until 시작 is pressed. A day that
+        // was already completed gets the same gate with a 다시 도전
+        // button, so a better record is still earned from the press.
+        function renderChallengeCover(focusStart) {
+          var ch = state.challenge;
+          if (!ch || !ch.covered || !state.board) {
+            challengeCover.hidden = true;
+            return;
+          }
+          var record = dailyRecordFor(ch.dateKey);
+          challengeCoverDate.textContent = ch.dateKey
+            ? fmtDateKey(ch.dateKey) : "하루 한 판";
+          challengeCoverTitle.textContent = !ch.dateKey
+            ? "챌린지"
+            : ch.dateKey === todayKey() ? "오늘의 챌린지" : "지난 챌린지";
+          var cat = CATS[state.board.targetIdx];
+          challengeCoverArt.innerHTML =
+            '<span class="challenge-cover-pic">' + goalCatSVG(cat) + "</span>" +
+            '<span class="challenge-cover-arrow"><svg viewBox="0 0 36 24">' +
+            '<path d="M3 9h17V4l13 8-13 8v-5H3z" fill="currentColor"/></svg></span>' +
+            '<span class="challenge-cover-pic">' + targetSVG(cat) + "</span>";
+          challengeCoverRecord.hidden = !record;
+          if (record) {
+            challengeCoverRecord.textContent =
+              "내 기록 " + record.moves + "번 · " + fmtClock(record.seconds);
+          }
+          challengeStartBtn.textContent = record ? "다시 도전" : "시작하기";
+          challengeCover.hidden = false;
+          if (focusStart) {
+            try { challengeStartBtn.focus({ preventScroll: true }); }
+            catch (e) { challengeStartBtn.focus(); }
+          }
+        }
+        // The press reveals the board and starts the clock in the same
+        // moment, so time spent looking at the board counts.
+        function beginChallenge() {
+          var ch = state.challenge;
+          if (!ch || !ch.covered) return;
+          ch.covered = false;
+          ch.startedAt = Date.now();
+          ch.finishedSeconds = null;
+          renderChallengeCover();
+          updateDailyStrip();
+          setStatus("");
+          if (document.activeElement) document.activeElement.blur();
+        }
+        function leaveChallenge() {
+          if (!challengeCovered()) return;
+          exitChallenge();
+          state.difficulty = "normal";
+          syncDifficultyUI();
+          newBoard();
+        }
         function exitChallenge() {
           state.challenge = null;
+          renderChallengeCover();
           updateDailyStrip();
         }
         function cancelDailyGeneration() {
@@ -2134,7 +2296,10 @@
         function startDaily() {
           if (timerRun || dailyGenerating) return;
           var dateKey = todayKey();
-          if (state.challenge && state.challenge.dateKey === dateKey && state.board) return;
+          if (state.challenge && state.challenge.dateKey === dateKey && state.board) {
+            if (challengeCovered()) renderChallengeCover(true);
+            return;
+          }
           var store = loadDailyStore();
           var cached = store[dateKey];
           if (cached && cached.code) {
@@ -2147,14 +2312,9 @@
               state.boardNo += 1;
               setupBoard(decoded.board, {
                 code: cached.code, source: "mine",
-                challenge: { dateKey: dateKey, startedAt: null, finishedSeconds: null }
+                challenge: { dateKey: dateKey, startedAt: null, finishedSeconds: null, covered: true }
               });
               clearHashCode();
-              var record = dailyRecordFor(dateKey);
-              setStatus(record
-                ? "오늘의 챌린지예요. 내 기록 <strong>" + record.moves + "번 · " +
-                  fmtClock(record.seconds) + "</strong>"
-                : "오늘의 챌린지예요. 하루 한 판, 모두 같은 판이에요.", 3600);
               return;
             }
           }
@@ -2180,10 +2340,9 @@
               state.boardNo += 1;
               setupBoard(board, {
                 code: code, source: "mine",
-                challenge: { dateKey: dateKey, startedAt: null, finishedSeconds: null }
+                challenge: { dateKey: dateKey, startedAt: null, finishedSeconds: null, covered: true }
               });
               clearHashCode();
-              setStatus("오늘의 챌린지예요. 하루 한 판, 모두 같은 판이에요.", 3600);
             });
           }, 40);
         }
@@ -2559,6 +2718,10 @@
         }
 
         function openHistory() {
+          if (challengeCovered()) {
+            setStatus("시작한 뒤에 지난 판을 볼 수 있어요.");
+            return;
+          }
           codeMsg.textContent = "";
           codeMsg.classList.remove("error");
           renderHistory();
@@ -2687,7 +2850,8 @@
           // challenge (timer, strip); it only writes a dated record
           // when its code matches a known date's board.
           var challenge = decoded.difficulty === "daily"
-            ? { dateKey: dailyDateForCode(code), startedAt: null, finishedSeconds: null }
+            ? { dateKey: dailyDateForCode(code), startedAt: null,
+                finishedSeconds: null, covered: true }
             : null;
           setupBoard(decoded.board, { source: source, code: code, challenge: challenge });
           ensureCurrentEntry();
@@ -2850,6 +3014,9 @@
         function setupBoard(board, opts) {
           opts = opts || {};
           state.challenge = opts.challenge || null;
+          if (state.challenge && state.challenge.covered === undefined) {
+            state.challenge.covered = !state.challenge.startedAt;
+          }
           board.difficulty = board.difficulty || state.difficulty;
           state.currentCode = opts.code || encodeBoard(board, state.difficulty);
           state.currentSource = opts.source || "mine";
@@ -2890,8 +3057,11 @@
           buildPieces();
           renderPieces(false);
           updateDailyStrip();
+          renderChallengeCover(true);
           renderActionButtons();
-          if (opts.timer) {
+          if (challengeCovered()) {
+            setStatus("");
+          } else if (opts.timer) {
             setStatus("");
           } else if (state.currentSource === "shared") {
             setStatus("공유받은 판이에요." +
@@ -2945,9 +3115,14 @@
           var entry = findEntry(state.currentCode);
           state.currentBest = entry ? entry.best : null;
           if (state.challenge) {
+            // 다시 시작 / 같은 판 다시 goes back behind the cover, so
+            // the new attempt's clock also starts at the 시작 press —
+            // restarting must not buy free studying time.
             state.challenge.startedAt = null;
             state.challenge.finishedSeconds = null;
+            state.challenge.covered = true;
             updateDailyStrip();
+            renderChallengeCover(true);
           }
           renderPieces(false);
           setStatus("");
@@ -2956,7 +3131,7 @@
 
         /* ---------- gameplay ---------- */
         function selectPiece(i) {
-          if (state.won) return;
+          if (state.won || challengeCovered()) return;
           state.selected = i;
           renderPieces(true);
         }
@@ -2975,7 +3150,7 @@
         }
 
         function move(dirKey) {
-          if (!state.board || state.won || state.animating) return;
+          if (!state.board || state.won || state.animating || challengeCovered()) return;
           var i = state.selected;
           var res = slidePath(state.board, state.positions[i],
             DIR_KEYS.indexOf(dirKey), state.positions, i);
@@ -2991,12 +3166,8 @@
           state.history.push(state.positions.slice());
           state.positions[i] = res.end;
           state.moves += 1;
-          // The challenge clock starts on the first real move, so
-          // studying the board first costs nothing.
-          if (state.challenge && !state.challenge.startedAt) {
-            state.challenge.startedAt = Date.now();
-            renderDailyTime();
-          }
+          // The challenge clock already started at the 시작 press
+          // (beginChallenge); looking at the board counts as time.
           if (!timerRun) ensureCurrentEntry();
           clearHint();
           forgetHint();
@@ -3170,6 +3341,7 @@
         }
 
         function undo() {
+          if (challengeCovered()) return;
           if (timerRun && (state.won || timerRun.finished)) return;
           if (state.animating || state.history.length === 0) return;
           state.positions = state.history.pop();
@@ -3201,6 +3373,10 @@
         // just re-shows the same arrow for free. The arrow stays
         // until the next move, undo, or board.
         function showHint() {
+          if (challengeCovered()) {
+            setStatus("시작한 뒤에 힌트를 볼 수 있어요.");
+            return;
+          }
           if (!state.board || state.won || state.animating) return;
           var key = state.positions.join(",");
           var alreadyShown = state.hintKey === key && !!hintLayer.firstChild;
@@ -3264,6 +3440,10 @@
           }
         }
         function showAnswer() {
+          if (challengeCovered()) {
+            setStatus("시작한 뒤에 정답을 볼 수 있어요.");
+            return;
+          }
           if (!state.board || timerRun) return;
           if (state.board.optimal !== null) {
             state.answerShown = true;
@@ -3820,6 +4000,16 @@
         document.getElementById("dailyStartBtn").addEventListener("click", function () {
           closeDailyRecords();
           startDaily();
+        });
+        challengeStartBtn.addEventListener("click", beginChallenge);
+        document.getElementById("challengeLaterBtn")
+          .addEventListener("click", leaveChallenge);
+        // Keep swipes/taps on the cover from reaching the board below.
+        challengeCover.addEventListener("pointerdown", function (ev) {
+          ev.stopPropagation();
+        });
+        challengeCover.addEventListener("pointerup", function (ev) {
+          ev.stopPropagation();
         });
 
         answerBtn.innerHTML = ICONS.answer + "정답 보기";
