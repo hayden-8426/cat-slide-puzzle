@@ -703,33 +703,49 @@
         .segmented button.active { background: var(--accent); color: #fff; }
       }
 
-      /* ---------- daily challenge strip ---------- */
-      .daily-strip {
-        display: flex; align-items: center; gap: 10px;
+      /* ---------- daily challenge chip ---------- */
+      /* Date, elapsed time and my record live in a small two-line chip
+         in the mission row above the board — not in a strip below it.
+         A strip took a whole panel row, and the board gave up that
+         height, so the challenge board alone came out narrower than
+         every other difficulty. Sharing the mission row costs no
+         height, so the challenge board (and its cover) is exactly the
+         same size as the others. */
+      .chip.daily-chip {
+        flex-direction: column; align-items: flex-start; gap: 1px;
+        border-radius: 14px;
+        padding: 4px 10px;
         background: #fdeeda;
-        border: 1px solid #f6d3ae;
-        border-radius: 16px;
-        padding: 9px 12px;
+        border-color: #f6d3ae;
+        color: #b85c14;
+        min-width: 0; overflow: hidden;
       }
-      .daily-strip[hidden] { display: none; }
+      .chip.daily-chip[hidden] { display: none; }
       @media (prefers-color-scheme: dark) {
-        .daily-strip { background: #40301c; border-color: #5c452a; }
+        .chip.daily-chip { background: #40301c; border-color: #5c452a; color: #f5b878; }
       }
-      .daily-main { flex: 1; min-width: 0; }
-      .daily-title {
-        font-family: "Jua", sans-serif; font-size: 17px; line-height: 1.2;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      }
-      .daily-sub {
-        font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
-        line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      }
-      .daily-time {
+      .daily-chip-row {
         display: inline-flex; align-items: center; gap: 5px;
-        font-variant-numeric: tabular-nums; font-weight: 800; font-size: 15px;
-        white-space: nowrap;
+        max-width: 100%;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        line-height: 1.25;
       }
-      .daily-time svg { width: 17px; height: 17px; color: var(--accent); }
+      .daily-chip-date { font-size: 12.5px; font-weight: 800; }
+      .daily-chip-time {
+        display: inline-flex; align-items: center; gap: 3px;
+        font-variant-numeric: tabular-nums; font-weight: 800; font-size: 12.5px;
+      }
+      .daily-chip-time svg { width: 13px; height: 13px; color: var(--accent); flex: 0 0 auto; }
+      .daily-chip-time b { font-family: inherit; font-size: inherit; line-height: inherit; }
+      .daily-chip-record { font-size: 11.5px; font-weight: 700; opacity: 0.88; }
+      /* The chip shares the mission row, so the goal pictures and the
+         other chips give up a little width while a challenge is up. */
+      body.daily-running .mission { gap: 7px; }
+      body.daily-running .mission-goal { gap: 4px; padding: 3px 9px 3px 4px; }
+      body.daily-running .mission-pic { width: 34px; height: 34px; }
+      body.daily-running .mission-arrow,
+      body.daily-running .mission-arrow svg { width: 18px; }
+      body.daily-running .chips { gap: 6px; }
       .daily-list { max-height: 46dvh; }
       .daily-list .r-date { font-weight: 800; }
       .daily-list .r-sub { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
@@ -1193,13 +1209,41 @@
         .actions .btn svg { display: none; }
         .segmented { padding: 4px; gap: 4px; }
         .segmented button { min-height: 42px; padding: 6px 2px; font-size: 14px; white-space: nowrap; }
-        /* The daily strip adds a row between controls and difficulty,
-           so the board gives up that height on short phones. */
-        .panel .daily-strip { order: 0; }
-        .panel .panel-row { order: 1; }
-        body.daily-running .layout {
-          --board-size: min(100%, 580px, max(220px, calc(100dvh - 374px - var(--bottom-padding, 0px))));
-        }
+        /* No daily board-size override: with the date/time/record in
+           the mission-row chip, the challenge board keeps the exact
+           size every other difficulty gets. The mission row just
+           compacts so goal + daily chip + chips fit one line. */
+        body.daily-running .mission { gap: 5px; }
+        body.daily-running .mission-goal { gap: 3px; padding: 3px 7px 3px 3px; }
+        body.daily-running .mission-pic { width: 26px; height: 26px; }
+        body.daily-running .mission-arrow,
+        body.daily-running .mission-arrow svg { width: 13px; }
+        body.daily-running .chips { gap: 5px; }
+        body.daily-running .chip { padding: 4px 7px; font-size: 12px; }
+        body.daily-running .chip b { font-size: 14px; }
+        body.daily-running .chip.answer-chip { padding: 5px 7px; gap: 4px; }
+        /* The eye icon gives its width to the daily chip so the date
+           and clock are never squeezed out; the dashed border still
+           marks 정답 보기 as the tappable chip. */
+        body.daily-running .chip.answer-chip svg { display: none; }
+        body.daily-running .chip.daily-chip { padding: 3px 7px; }
+        .daily-chip-date, .daily-chip-time { font-size: 12px; }
+        .daily-chip-record { font-size: 11px; }
+        /* Hint chip joins the row too: shrink the goal pictures once
+           more, like the hint-only compaction above. */
+        body.daily-running .mission:has(.hint-chip.show) { gap: 3px; }
+        body.daily-running .mission:has(.hint-chip.show) .mission-goal { gap: 2px; padding: 3px 5px 3px 2px; }
+        body.daily-running .mission:has(.hint-chip.show) .mission-pic { width: 20px; height: 20px; }
+        body.daily-running .mission:has(.hint-chip.show) .mission-arrow,
+        body.daily-running .mission:has(.hint-chip.show) .mission-arrow svg { width: 10px; }
+        body.daily-running .mission:has(.hint-chip.show) .chips { gap: 3px; }
+        body.daily-running .mission:has(.hint-chip.show) .chip { padding: 3px 5px; font-size: 11px; gap: 3px; }
+        body.daily-running .mission:has(.hint-chip.show) .chip.daily-chip { padding: 3px 6px; }
+        /* With the hint chip in the row there is no room for the date
+           as well; the clock and the record stay, the date folds away
+           (the cover card and 내 기록 still show it in full). */
+        body.daily-running .mission:has(.hint-chip.show) .daily-chip-date,
+        body.daily-running .mission:has(.hint-chip.show) .daily-chip-dot { display: none; }
       }
       @media (max-width: 359px) {
         .mission { min-height: 44px; }
@@ -1213,8 +1257,11 @@
         .actions .btn { font-size: 13px; }
         .segmented button { font-size: 13px; }
         .chip { padding: 4px 8px; font-size: 12.5px; }
-        .daily-title { font-size: 15px; }
-        .daily-time { font-size: 13.5px; }
+        body.daily-running .mission-pic { width: 24px; height: 24px; }
+        body.daily-running .chip { padding: 3px 6px; font-size: 11.5px; }
+        body.daily-running .chip.daily-chip { padding: 3px 7px; }
+        .daily-chip-date, .daily-chip-time { font-size: 11.5px; }
+        .daily-chip-record { font-size: 10.5px; }
       }
       @media (prefers-reduced-motion: reduce) {
         .piece { transition-duration: 0.01s; }
@@ -1245,6 +1292,14 @@
           <span class="mission-arrow"><svg viewBox="0 0 36 24"><path d="M3 9h17V4l13 8-13 8v-5H3z" fill="currentColor"/></svg></span>
           <span class="mission-pic" id="missionTarget"></span>
         </div>
+        <span class="chip daily-chip" id="dailyChip" hidden aria-label="오늘의 챌린지 날짜, 걸린 시간, 내 기록">
+          <span class="daily-chip-row">
+            <span class="daily-chip-date" id="dailyChipDate">오늘의 챌린지</span>
+            <span class="daily-chip-dot" aria-hidden="true">·</span>
+            <span class="daily-chip-time" id="dailyTimeWrap" aria-label="걸린 시간"></span>
+          </span>
+          <span class="daily-chip-row daily-chip-record" id="dailyChipRecord"></span>
+        </span>
         <div class="chips">
           <span class="chip hint-chip" id="hintChip"><span class="label">힌트</span><b id="hintCount">0</b><span class="label">번</span></span>
           <button class="chip answer-chip" id="answerBtn" type="button" aria-label="정답 횟수 보기"></button>
@@ -1321,14 +1376,6 @@
             <button type="button" data-difficulty="hard">어려움</button>
             <button type="button" data-difficulty="daily" aria-label="오늘의 챌린지">챌린지</button>
           </div>
-        </div>
-
-        <div class="daily-strip" id="dailyStrip" hidden>
-          <div class="daily-main">
-            <div class="daily-title" id="dailyTitle">오늘의 챌린지</div>
-            <div class="daily-sub" id="dailySub"></div>
-          </div>
-          <span class="daily-time" id="dailyTimeWrap" aria-label="걸린 시간"></span>
         </div>
 
         <div class="controls">
@@ -2158,9 +2205,9 @@
         // (the shape a future ranking would take: date, moves, time).
         var DAILY_KEY = "miggeureom-daily-v1";
         var DAILY_ATTEMPTS = 30;
-        var dailyStrip = document.getElementById("dailyStrip");
-        var dailyTitleEl = document.getElementById("dailyTitle");
-        var dailySubEl = document.getElementById("dailySub");
+        var dailyChip = document.getElementById("dailyChip");
+        var dailyChipDateEl = document.getElementById("dailyChipDate");
+        var dailyChipRecordEl = document.getElementById("dailyChipRecord");
         var dailyTimeWrap = document.getElementById("dailyTimeWrap");
         var challengeCover = document.getElementById("challengeCover");
         var challengeCoverDate = document.getElementById("challengeCoverDate");
@@ -2316,32 +2363,38 @@
         function stopDailyClock() {
           if (dailyClockId) { clearInterval(dailyClockId); dailyClockId = null; }
         }
-        function updateDailyStrip() {
+        // Short date for the chip ("12월 29일"); the cover card above
+        // the board still spells out the weekday.
+        function fmtDateKeyShort(key) {
+          var p = key.split("-");
+          return Number(p[1]) + "월 " + Number(p[2]) + "일";
+        }
+        function updateDailyChip() {
           var ch = state.challenge;
           document.body.classList.toggle("daily-running", !!ch);
           if (!ch) {
-            dailyStrip.hidden = true;
+            dailyChip.hidden = true;
             stopDailyClock();
             return;
           }
-          dailyStrip.hidden = false;
-          dailyTitleEl.textContent = ch.dateKey
-            ? fmtDateKey(ch.dateKey) + " · 오늘의 챌린지"
+          dailyChip.hidden = false;
+          // Chip text stays short enough that the clock never gets
+          // squeezed out of the mission row: the 챌린지 button below
+          // and the cover card already name the mode, and the date
+          // itself says whether it is a past board.
+          dailyChipDateEl.textContent = ch.dateKey
+            ? fmtDateKeyShort(ch.dateKey)
             : "챌린지 판";
           var record = dailyRecordFor(ch.dateKey);
-          if (ch.covered) {
-            dailySubEl.textContent = record
-              ? "내 기록 " + record.moves + "번 · " + fmtClock(record.seconds) +
-                " · 시작 전이에요"
-              : "시작 전이에요 · 12×12 · 고양이 6마리";
-          } else if (record) {
-            dailySubEl.textContent = "내 기록 " + record.moves + "번 · " +
-              fmtClock(record.seconds) +
-              (ch.dateKey && ch.dateKey !== todayKey() ? " · 지난 날짜 판" : "");
+          if (record) {
+            dailyChipRecordEl.textContent = "내 기록 " + record.moves + "번 · " +
+              fmtClock(record.seconds);
+          } else if (ch.covered) {
+            dailyChipRecordEl.textContent = "시작 전이에요";
           } else if (ch.dateKey && ch.dateKey !== todayKey()) {
-            dailySubEl.textContent = "지난 날짜의 챌린지 판이에요";
+            dailyChipRecordEl.textContent = "지난 날짜 판이에요";
           } else {
-            dailySubEl.textContent = "12×12 · 고양이 6마리 · 하루 한 판";
+            dailyChipRecordEl.textContent = "첫 도전이에요";
           }
           renderDailyTime();
           stopDailyClock();
@@ -2396,7 +2449,7 @@
           ch.startedAt = Date.now();
           ch.finishedSeconds = null;
           renderChallengeCover();
-          updateDailyStrip();
+          updateDailyChip();
           setStatus("");
           if (document.activeElement) document.activeElement.blur();
         }
@@ -2410,7 +2463,7 @@
         function exitChallenge() {
           state.challenge = null;
           renderChallengeCover();
-          updateDailyStrip();
+          updateDailyChip();
         }
         function cancelDailyGeneration() {
           if (!dailyGenerating) return;
@@ -2971,7 +3024,7 @@
           syncDifficultyUI();
           if (!opts.initial) state.boardNo += 1;
           // A challenge board arriving by link/code still plays as a
-          // challenge (timer, strip); it only writes a dated record
+          // challenge (timer, chip); it only writes a dated record
           // when its code matches a known date's board.
           var challenge = decoded.difficulty === "daily"
             ? { dateKey: dailyDateForCode(code), startedAt: null,
@@ -3180,7 +3233,7 @@
           renderWalls(board);
           buildPieces();
           renderPieces(false);
-          updateDailyStrip();
+          updateDailyChip();
           renderChallengeCover(true);
           renderActionButtons();
           if (challengeCovered()) {
@@ -3245,7 +3298,7 @@
             state.challenge.startedAt = null;
             state.challenge.finishedSeconds = null;
             state.challenge.covered = true;
-            updateDailyStrip();
+            updateDailyChip();
             renderChallengeCover(true);
           }
           renderPieces(false);
@@ -3402,7 +3455,7 @@
               store[ch.dateKey] = day;
               saveDailyStore(store);
             }
-            updateDailyStrip();
+            updateDailyChip();
             winTitle.textContent = "오늘의 챌린지 완료!";
             nextBtnEl.textContent = "내 기록 보기";
             var dateNote = ch.dateKey ? "<b>" + fmtDateKey(ch.dateKey) + "</b> 챌린지를 " : "";
@@ -3479,7 +3532,7 @@
             state.challenge.startedAt =
               Date.now() - state.challenge.finishedSeconds * 1000;
             state.challenge.finishedSeconds = null;
-            updateDailyStrip();
+            updateDailyChip();
           }
           winOverlay.classList.remove("show");
           targetCellEl.classList.remove("won");
