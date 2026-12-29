@@ -1,0 +1,3466 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>미끄럼 퍼즐 프로토타입</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eaf5ec;
+        --bg-accent: #ffe7c9;
+        --surface: #fffefa;
+        --surface-2: #f3f8f1;
+        --ink: #2a3a32;
+        --ink-soft: #63776b;
+        --line: #d9e7db;
+        --tile-a: #fffdf6;
+        --tile-b: #def0e1;
+        --wall: #3d6353;
+        --frame: #2f4f43;
+        --accent: #f07f2e;
+        --accent-ink: #ffffff;
+        --chip: #eef5f0;
+        --shadow: 0 18px 40px rgba(34, 54, 44, 0.16);
+        --radius: 20px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101713;
+          --bg-accent: #16211a;
+          --surface: #1b2620;
+          --surface-2: #222f27;
+          --ink: #eef4ef;
+          --ink-soft: #a7bab0;
+          --line: #33453a;
+          --tile-a: #26332b;
+          --tile-b: #1e2a22;
+          --wall: #d9c9a3;
+          --frame: #0a0f0c;
+          --accent: #f08a3c;
+          --chip: #243129;
+          --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(1100px 500px at 85% -10%, var(--bg-accent), transparent 60%),
+          var(--bg);
+        color: var(--ink);
+        min-height: 100dvh;
+        padding: 18px 16px calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+      .layout {
+        max-width: 1020px;
+        margin: 0 auto;
+        display: grid;
+        gap: 14px;
+        grid-template-areas: "mission" "board" "panel";
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+      }
+      @media (min-width: 880px) {
+        body { padding-top: 34px; }
+        .layout {
+          grid-template-areas: "board mission" "board panel";
+          grid-template-columns: minmax(0, 580px) minmax(280px, 360px);
+          justify-content: center;
+          align-items: start;
+          gap: 18px 26px;
+        }
+        .mission { margin-top: 6px; }
+      }
+
+      /* ---------- mission ---------- */
+      .mission {
+        grid-area: mission;
+        width: min(100%, 580px);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      @media (min-width: 880px) { .mission { width: 100%; } }
+      /* The mission is a picture, not a sentence: the goal cat (yellow
+         star on its forehead) arrowing into the destination (yellow
+         star with the churu on top) — the exact two drawings used on
+         the board, so the pairing reads at a glance. */
+      .mission-goal {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 13px 4px 6px;
+        box-shadow: 0 6px 16px rgba(47, 79, 67, 0.08);
+      }
+      .mission-pic { width: 54px; height: 54px; flex: 0 0 auto; display: grid; place-items: center; }
+      .mission-pic > svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 3px rgba(70, 45, 20, 0.22)); }
+      .mission-arrow { width: 30px; flex: 0 0 auto; display: grid; place-items: center; color: var(--accent); }
+      .mission-arrow svg { width: 30px; height: auto; display: block; animation: missionNudge 0.9s ease-in-out infinite alternate; }
+      @keyframes missionNudge {
+        from { transform: translateX(-2px); }
+        to { transform: translateX(3px); }
+      }
+      .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+      .chip.hint-chip { display: none; color: #b85c14; border-color: #f6d3ae; background: #fdeeda; }
+      .chip.hint-chip.show { display: inline-flex; }
+      @media (prefers-color-scheme: dark) {
+        .chip.hint-chip { color: #f5b878; border-color: #5c452a; background: #40301c; }
+      }
+      .chip {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 7px 13px;
+        font-size: 13.5px;
+        font-weight: 600;
+        display: inline-flex; gap: 6px; align-items: baseline;
+        white-space: nowrap;
+      }
+      .chip b { font-family: "Jua", sans-serif; font-size: 18px; font-weight: 400; line-height: 1; }
+      .chip .label { color: var(--ink-soft); font-weight: 500; }
+      /* 정답 보기 lives up here as a small chip next to the move count,
+         not in the control panel: a fourth panel row shrank the board
+         on phones and made the fixed-width walls look thick. Dashed
+         border marks it as the tappable one among the chips. */
+      .chip.answer-chip {
+        align-items: center; gap: 5px;
+        padding: 8px 12px;
+        border-style: dashed;
+        font-weight: 700; color: var(--ink);
+      }
+      .chip.answer-chip svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--ink-soft); }
+      .chip.answer-chip.revealed {
+        border-style: solid;
+        color: #b85c14; border-color: #f6d3ae; background: #fdeeda;
+      }
+      .chip.answer-chip.revealed svg { color: #b85c14; }
+      @media (prefers-color-scheme: dark) {
+        .chip.answer-chip.revealed { color: #f5b878; border-color: #5c452a; background: #40301c; }
+        .chip.answer-chip.revealed svg { color: #f5b878; }
+      }
+
+      /* ---------- board ---------- */
+      .board-wrap { grid-area: board; width: min(100%, 580px); position: relative; container-type: inline-size; }
+      .board {
+        /* Wall and frame thickness scale with the cell size (board
+           width / --n) instead of a fixed 4px, so they keep the same
+           visual weight when the board shrinks to fit a short phone.
+           Clamped so they never vanish or turn chunky. */
+        --wall-w: 3.5px;
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 22px;
+        border: calc(var(--wall-w) * 1.12) solid var(--frame);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        background:
+          repeating-conic-gradient(var(--tile-a) 0% 25%, var(--tile-b) 0% 50%);
+        background-size: calc(200% / var(--n, 8)) calc(200% / var(--n, 8));
+      }
+      @supports (width: 1cqw) {
+        .board { --wall-w: clamp(2.5px, calc(100cqw / var(--n, 9) * 0.082), 4.25px); }
+      }
+      .target-cell {
+        position: absolute;
+        width: calc(100% / var(--n, 8)); height: calc(100% / var(--n, 8));
+        display: grid; place-items: center;
+        z-index: 1;
+      }
+      /* Destination: a yellow star is the background shape itself, with
+         a churu tube drawn on top of its center (see targetSVG). No
+         square cell behind it. The whole drawing stays inside the
+         cell — the pulse only shifts brightness, never scales. */
+      .target-cell > svg {
+        width: 96%; height: 96%; position: relative;
+        filter: drop-shadow(0 3px 3px rgba(160, 90, 0, 0.28));
+        animation: targetPulse 1.8s ease-in-out infinite;
+      }
+      @keyframes targetPulse {
+        0%, 100% { filter: brightness(1) saturate(1); }
+        50% { filter: brightness(1.1) saturate(1.12); }
+      }
+      .wall {
+        position: absolute;
+        background: var(--wall);
+        border-radius: 99px;
+        z-index: 3;
+        pointer-events: none;
+      }
+      .trail-dot {
+        position: absolute;
+        width: calc(100% / var(--n, 8)); height: calc(100% / var(--n, 8));
+        display: grid; place-items: center;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .trail-dot::after {
+        content: "";
+        width: 26%; height: 26%;
+        border-radius: 50%;
+        background: var(--trail-color, var(--accent));
+        animation: trailFade 0.55s ease-out forwards;
+      }
+      @keyframes trailFade {
+        from { opacity: 0.55; transform: scale(1); }
+        to { opacity: 0; transform: scale(0.4); }
+      }
+      /* Landing preview: easy (beginner) difficulty only — a faint
+         dotted ring on every cell the selected cat would stop on.
+         Normal/hard (and timer runs above easy) get none: working out
+         where a cat will stop is the game. */
+      .preview-land {
+        position: absolute;
+        width: calc(100% / var(--n, 8)); height: calc(100% / var(--n, 8));
+        display: grid; place-items: center;
+        z-index: 4;
+        pointer-events: none;
+      }
+      .preview-land .ring {
+        width: 46%; height: 46%;
+        border-radius: 50%;
+        border: 3.5px dotted var(--ring-color, var(--accent));
+        background: rgba(255, 255, 255, 0.35);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+        opacity: 0.92;
+        display: grid; place-items: center;
+      }
+      .preview-land .ring::after {
+        content: "";
+        width: 24%; height: 24%;
+        border-radius: 50%;
+        background: var(--ring-color, var(--accent));
+        opacity: 0.8;
+      }
+      /* A preview ring on the churu cell is the winning slide: make
+         it solid and gently pulsing so a beginner spots it. */
+      .preview-land.on-target .ring {
+        width: 52%; height: 52%;
+        border-style: solid;
+        border-color: var(--accent);
+        opacity: 1;
+        animation: previewTargetPulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes previewTargetPulse {
+        from { transform: scale(0.92); }
+        to { transform: scale(1.05); }
+      }
+      .piece {
+        position: absolute;
+        left: 0; top: 0;
+        width: calc(100% / var(--n, 8)); height: calc(100% / var(--n, 8));
+        padding: 0;
+        border: 0;
+        background: transparent;
+        z-index: 5;
+        display: grid; place-items: center;
+        transition: transform 0.26s cubic-bezier(0.22, 0.9, 0.32, 1);
+        will-change: transform;
+      }
+      /* Tokens are stickers that live inside the cell: every cat is a
+         round head with ears, and the goal cat is marked only by a big
+         yellow star badge on its forehead, matching the destination.
+         Selection is a white sticker outline plus an orange glow
+         that follows the silhouette, so nothing overlaps or pokes out
+         of the cell (the drawing itself stays inside even at 1.05 scale). */
+      .piece .token {
+        position: relative;
+        width: 98%; height: 98%;
+        display: grid; place-items: center;
+        transform: rotate(var(--lean, 0deg));
+        transition: transform 0.16s ease;
+      }
+      .piece .token > svg {
+        width: 100%; height: 100%; display: block; pointer-events: none;
+        filter: drop-shadow(0 3px 3px rgba(70, 45, 20, 0.20));
+      }
+      .piece.selected { z-index: 6; }
+      .piece.selected .token { transform: scale(1.05) translateY(-2%) rotate(var(--lean, 0deg)); }
+      .piece.selected .token > svg {
+        filter:
+          drop-shadow(1.6px 0 0 #ffffff) drop-shadow(-1.6px 0 0 #ffffff)
+          drop-shadow(0 1.6px 0 #ffffff) drop-shadow(0 -1.6px 0 #ffffff)
+          drop-shadow(0 0 6px rgba(240, 127, 46, 0.95))
+          drop-shadow(0 4px 4px rgba(70, 45, 20, 0.22));
+      }
+      .piece.bump .token { animation: bump 0.22s ease; }
+      @keyframes bump {
+        0% { transform: scale(1.05) translateY(-2%) rotate(var(--lean, 0deg)); }
+        40% { transform: scale(0.98) translateY(1.5%) rotate(var(--lean, 0deg)); }
+        100% { transform: scale(1.05) translateY(-2%) rotate(var(--lean, 0deg)); }
+      }
+      /* Landing squash: the cat settles with a little jelly wobble. */
+      .piece.landed .token { animation: tokenSquash 0.3s ease; }
+      @keyframes tokenSquash {
+        0% { transform: scale(1.05) translateY(-2%); }
+        40% { transform: scale(1.14, 0.93) translateY(1.5%); }
+        72% { transform: scale(1.01, 1.09) translateY(-3.5%); }
+        100% { transform: scale(1.05) translateY(-2%); }
+      }
+      /* Win: the goal cat hops (staying inside its cell) while little
+         stars burst out of the churu. */
+      .piece.celebrate .token { animation: happyBounce 0.65s ease; }
+      @keyframes happyBounce {
+        0% { transform: scale(1); }
+        30% { transform: translateY(-8%) scale(1.04); }
+        55% { transform: translateY(0) scale(1.09, 0.92); }
+        78% { transform: translateY(-5%) scale(1.02); }
+        100% { transform: scale(1); }
+      }
+      .target-cell.won > svg { animation: targetWon 0.55s ease-in-out infinite alternate; }
+      @keyframes targetWon {
+        from { transform: rotate(-7deg); filter: brightness(1.05) saturate(1.1); }
+        to { transform: rotate(7deg); filter: brightness(1.18) saturate(1.25); }
+      }
+      .star-bit {
+        position: absolute;
+        width: 20px; height: 20px;
+        z-index: 8;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        animation: starBurst 0.75s ease-out forwards;
+      }
+      .star-bit svg { width: 100%; height: 100%; display: block; }
+      @keyframes starBurst {
+        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
+        25% { opacity: 1; }
+        100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.05) rotate(140deg); }
+      }
+      /* The whole hint: one arrow badge on the cat to move, pushed
+         toward the edge it should slide to. --hx/--hy carry the
+         direction; the badge nudges that way and back. */
+      .hint-arrow {
+        position: absolute;
+        width: calc(100% / var(--n, 8)); height: calc(100% / var(--n, 8));
+        z-index: 7;
+        display: grid; place-items: center;
+        pointer-events: none;
+      }
+      .hint-arrow .badge {
+        width: 58%; height: 58%;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #ffffff;
+        display: grid; place-items: center;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3), 0 0 0 2.5px #ffffff;
+        transform: translate(var(--hx, 0%), var(--hy, 0%));
+        animation: hintNudge 0.55s ease-in-out infinite alternate;
+      }
+      .hint-arrow .badge svg { width: 82%; height: 82%; }
+      @keyframes hintNudge {
+        from { transform: translate(calc(var(--hx, 0%) * 0.8), calc(var(--hy, 0%) * 0.8)); }
+        to { transform: translate(var(--hx, 0%), var(--hy, 0%)); }
+      }
+      .board-status {
+        position: absolute;
+        left: 50%; bottom: 12px;
+        transform: translate(-50%, 6px);
+        z-index: 20;
+        margin: 0;
+        max-width: calc(100% - 24px);
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(24, 38, 30, 0.88);
+        color: #fff;
+        text-align: center;
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.35;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+      .board-status.show { opacity: 1; transform: translate(-50%, 0); }
+      .board-status.at-top { bottom: auto; top: 12px; transform: translate(-50%, -6px); }
+      .board-status.at-top.show { transform: translate(-50%, 0); }
+      .board-status strong { color: #ffd9ae; }
+
+      /* overlays */
+      .overlay {
+        position: fixed; inset: 0;
+        z-index: 60;
+        display: none; place-items: center;
+        background: rgba(18, 28, 22, 0.45);
+        backdrop-filter: blur(3px);
+        padding: 20px 20px calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      #loadingOverlay { position: absolute; z-index: 10; padding: 18px; }
+      .overlay.show { display: grid; }
+      .overlay.show .overlay-card { animation: cardIn 0.3s cubic-bezier(0.2, 1.2, 0.4, 1); }
+      @keyframes cardIn {
+        from { opacity: 0; transform: translateY(12px) scale(0.96); }
+        to { opacity: 1; transform: none; }
+      }
+      .overlay-card {
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: var(--radius);
+        padding: 24px 26px 20px;
+        text-align: center;
+        box-shadow: var(--shadow);
+        max-width: 350px; width: 100%;
+        max-height: calc(100dvh - 48px);
+        overflow-y: auto;
+      }
+      .overlay-card .verdict {
+        font-family: "Jua", sans-serif;
+        font-size: 44px; line-height: 1.1; letter-spacing: 0.02em;
+      }
+      .overlay-card .verdict.down { color: var(--accent); }
+      .overlay-card .verdict.perfect { color: #3d9970; }
+      .overlay-card h2 {
+        font-family: "Jua", sans-serif; font-weight: 400;
+        font-size: 30px; margin: 10px 0 4px;
+      }
+      .overlay-card p { margin: 0 0 18px; color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
+      .overlay-card p b { color: var(--ink); }
+      .overlay-actions { display: flex; gap: 10px; }
+      .confetti {
+        position: absolute; top: -4%;
+        width: 9px; height: 14px;
+        border-radius: 3px;
+        z-index: 9;
+        pointer-events: none;
+        animation: confettiFall linear forwards;
+      }
+      @keyframes confettiFall {
+        to { transform: translateY(640px) rotate(680deg); opacity: 0.9; }
+      }
+      .loading-card { font-family: "Jua", sans-serif; font-size: 22px; }
+
+      /* ---------- onboarding ---------- */
+      .onboard-card { max-width: 380px; padding: 16px 20px 18px; }
+      .onboard-top {
+        display: flex; align-items: center; justify-content: space-between;
+        min-height: 34px; margin-bottom: 10px;
+      }
+      .onboard-dots { display: flex; gap: 4px; }
+      .onboard-dots button {
+        width: 26px; height: 26px; padding: 0; border: 0; background: transparent;
+        display: grid; place-items: center;
+      }
+      .onboard-dots button::after {
+        content: ""; width: 8px; height: 8px; border-radius: 99px;
+        background: var(--line); transition: width 0.2s ease, background 0.2s ease;
+      }
+      .onboard-dots button.active::after { width: 22px; background: var(--accent); }
+      .onboard-skip {
+        border: 0; background: transparent; color: var(--ink-soft);
+        font-size: 14px; font-weight: 700; padding: 6px 2px 6px 12px;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      .onboard-skip.hide { display: none; }
+      .onboard-demo {
+        position: relative;
+        aspect-ratio: 5 / 3;
+        border: 3px solid var(--frame);
+        border-radius: 14px;
+        overflow: hidden;
+        background:
+          repeating-conic-gradient(var(--tile-a) 0% 25%, var(--tile-b) 0% 50%);
+        background-size: 40% 66.666%;
+      }
+      .onboard-demo.plain {
+        background: var(--surface-2);
+        border-color: var(--line);
+        display: grid; place-items: center;
+      }
+      .demo-target {
+        position: absolute; width: 20%; height: 33.333%;
+        display: grid; place-items: center; z-index: 1;
+      }
+      /* Same destination as the board: yellow star, churu on top. */
+      .demo-target > svg { width: 96%; height: 96%; position: relative; filter: drop-shadow(0 3px 3px rgba(160, 90, 0, 0.28)); }
+      .demo-wall-h {
+        position: absolute; z-index: 3; height: 4px; border-radius: 99px;
+        background: var(--wall); transform: translateY(-50%);
+      }
+      .demo-piece {
+        position: absolute; width: 20%; height: 33.333%; z-index: 5;
+        display: grid; place-items: center; will-change: transform, opacity;
+      }
+      .demo-token {
+        position: relative; width: 98%; height: 98%;
+        display: grid; place-items: center;
+      }
+      .demo-token > svg {
+        width: 100%; height: 100%; display: block;
+        filter: drop-shadow(0 3px 3px rgba(70, 45, 20, 0.20));
+      }
+      .demo-token.selected > svg {
+        filter:
+          drop-shadow(1.6px 0 0 #ffffff) drop-shadow(-1.6px 0 0 #ffffff)
+          drop-shadow(0 1.6px 0 #ffffff) drop-shadow(0 -1.6px 0 #ffffff)
+          drop-shadow(0 0 6px rgba(240, 127, 46, 0.95))
+          drop-shadow(0 4px 4px rgba(70, 45, 20, 0.22));
+      }
+      .demo-arrow {
+        position: absolute; width: 20%; height: 33.333%; z-index: 4;
+        display: grid; place-items: center; color: var(--accent);
+        animation: obArrow 2.8s ease-in-out infinite;
+      }
+      .demo-arrow svg { width: 62%; height: 62%; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); }
+      .demo-mark {
+        position: absolute; width: 20%; height: 33.333%; z-index: 8;
+        display: grid; place-items: center; opacity: 0; pointer-events: none;
+      }
+      .demo-mark span {
+        width: 36px; height: 36px; border-radius: 50%;
+        display: grid; place-items: center;
+        color: #fff; font-size: 20px; font-weight: 900; line-height: 1;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        transform: translate(28%, -38%);
+      }
+      .demo-mark.bad span { background: #c0392b; }
+      .demo-mark.good span { background: #3d9970; }
+      .anim-slide1 { animation: obSlide1 2.8s ease-in-out infinite; }
+      .anim-slide2 { animation: obSlide2 4s ease-in-out infinite; }
+      .anim-mark-x { animation: obMarkX 4s ease-in-out infinite; }
+      .anim-mark-check2 { animation: obMarkCheck2 4s ease-in-out infinite; }
+      .anim-helper3 { animation: obHelper3 4s ease-in-out infinite; }
+      .anim-main3 { animation: obMain3 4s ease-in-out infinite; }
+      .anim-mark-check3 { animation: obMarkCheck3 4s ease-in-out infinite; }
+      @keyframes obSlide1 {
+        0% { transform: translateX(0); opacity: 0; }
+        7%, 32% { transform: translateX(0); opacity: 1; }
+        56% { transform: translateX(300%); opacity: 1; }
+        63% { transform: translateX(291%); }
+        70%, 90% { transform: translateX(300%); opacity: 1; }
+        97% { transform: translateX(300%); opacity: 0; }
+        100% { transform: translateX(0); opacity: 0; }
+      }
+      @keyframes obArrow {
+        0%, 8% { opacity: 0; transform: translateX(-18%); }
+        18%, 30% { opacity: 1; transform: translateX(0); }
+        42%, 100% { opacity: 0; transform: translateX(24%); }
+      }
+      @keyframes obSlide2 {
+        0% { transform: translateX(0); opacity: 0; }
+        6%, 12% { transform: translateX(0); opacity: 1; }
+        32%, 44% { transform: translateX(400%); opacity: 1; }
+        50% { transform: translateX(400%); opacity: 0; }
+        54% { transform: translateX(0); opacity: 0; }
+        60%, 64% { transform: translateX(0); opacity: 1; }
+        78%, 92% { transform: translateX(200%); opacity: 1; }
+        98% { transform: translateX(200%); opacity: 0; }
+        100% { transform: translateX(0); opacity: 0; }
+      }
+      @keyframes obMarkX {
+        0%, 30% { opacity: 0; }
+        38%, 48% { opacity: 1; }
+        54%, 100% { opacity: 0; }
+      }
+      @keyframes obMarkCheck2 {
+        0%, 76% { opacity: 0; }
+        84%, 93% { opacity: 1; }
+        98%, 100% { opacity: 0; }
+      }
+      @keyframes obHelper3 {
+        0% { transform: translateY(0); opacity: 0; }
+        6%, 12% { transform: translateY(0); opacity: 1; }
+        30%, 90% { transform: translateY(100%); opacity: 1; }
+        97% { transform: translateY(100%); opacity: 0; }
+        100% { transform: translateY(0); opacity: 0; }
+      }
+      @keyframes obMain3 {
+        0% { transform: translateX(0); opacity: 0; }
+        6%, 40% { transform: translateX(0); opacity: 1; }
+        62%, 90% { transform: translateX(200%); opacity: 1; }
+        97% { transform: translateX(200%); opacity: 0; }
+        100% { transform: translateX(0); opacity: 0; }
+      }
+      @keyframes obMarkCheck3 {
+        0%, 62% { opacity: 0; }
+        70%, 90% { opacity: 1; }
+        97%, 100% { opacity: 0; }
+      }
+      .demo-verdicts { display: grid; gap: 14px; padding: 18px; width: 100%; }
+      .demo-verdict {
+        display: flex; align-items: center; gap: 14px; text-align: left;
+        opacity: 0; animation: obRowIn 0.45s ease forwards;
+      }
+      .demo-verdict:nth-child(2) { animation-delay: 0.25s; }
+      @keyframes obRowIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: none; }
+      }
+      .demo-verdict .v-badge {
+        flex: 0 0 auto; min-width: 104px; text-align: center;
+        font-family: "Jua", sans-serif; font-size: 25px; line-height: 1.15;
+        padding: 8px 12px; border-radius: 14px; border: 2px solid;
+      }
+      .demo-verdict .v-badge.perfect { color: #237a4c; background: #e2f2e8; border-color: #bfe3cf; }
+      .demo-verdict .v-badge.down { color: #b85c14; background: #fdeeda; border-color: #f6d3ae; }
+      @media (prefers-color-scheme: dark) {
+        .demo-verdict .v-badge.perfect { color: #7fd6a4; background: #1e3a2a; border-color: #2c5440; }
+        .demo-verdict .v-badge.down { color: #f5b878; background: #40301c; border-color: #5c452a; }
+      }
+      .demo-verdict p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+      .onboard-title {
+        font-family: "Jua", sans-serif; font-weight: 400;
+        font-size: 27px; line-height: 1.2; margin: 16px 0 6px;
+        word-break: keep-all;
+      }
+      .onboard-sub {
+        margin: 0 0 16px; color: var(--ink-soft);
+        font-size: 15px; line-height: 1.55; min-height: 70px;
+        word-break: keep-all;
+      }
+      .onboard-sub b { color: var(--ink); }
+      .onboard-actions { display: flex; gap: 10px; }
+      .onboard-actions .btn { flex: 1; }
+      .onboard-actions .btn.hide { display: none; }
+
+      /* ---------- panel ---------- */
+      .panel {
+        grid-area: panel;
+        width: min(100%, 580px);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      @media (min-width: 880px) { .panel { width: 100%; } }
+      .panel-row { display: flex; gap: 8px; align-items: stretch; }
+      .segmented.seg-mode { flex: 1.05; }
+      .segmented.seg-diff { flex: 1.55; }
+      .segmented {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 5px;
+        gap: 5px;
+      }
+      .segmented button {
+        border: 0; background: transparent;
+        border-radius: 12px;
+        padding: 9px 4px;
+        min-height: 46px;
+        min-width: 0;
+        font-weight: 700; font-size: 15px;
+        color: var(--ink-soft);
+        line-height: 1.2;
+      }
+      .segmented button.active { background: var(--frame); color: #fff; }
+      @media (prefers-color-scheme: dark) {
+        .segmented button.active { background: var(--accent); color: #fff; }
+      }
+      .icon-btn {
+        width: 52px;
+        flex: 0 0 52px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 16px;
+        display: grid; place-items: center;
+        color: var(--ink-soft);
+      }
+      .icon-btn svg { width: 24px; height: 24px; }
+      .icon-btn[aria-pressed="false"] { opacity: 0.55; }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr;
+        justify-items: center;
+        gap: 16px;
+        align-items: center;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: 0 8px 22px rgba(47, 79, 67, 0.09);
+        padding: 16px;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 54px);
+        grid-template-rows: repeat(3, 54px);
+        gap: 6px;
+      }
+      .dpad button {
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        border-radius: 16px;
+        display: grid; place-items: center;
+        color: var(--ink);
+        transition: transform 0.08s ease, background 0.12s ease;
+        touch-action: manipulation;
+      }
+      .dpad button:active { transform: scale(0.93); background: var(--bg-accent); }
+      .dpad button svg { width: 26px; height: 26px; pointer-events: none; }
+      .dpad .up { grid-area: 1 / 2; }
+      .dpad .left { grid-area: 2 / 1; }
+      .dpad .center {
+        grid-area: 2 / 2;
+        display: grid; place-items: center;
+      }
+      .dpad .center .mini-cat { width: 46px; height: 46px; display: grid; place-items: center; }
+      .dpad .center .mini-cat > svg { width: 52px; height: 52px; flex: 0 0 auto; display: block; filter: drop-shadow(0 2px 2px rgba(70, 45, 20, 0.20)); }
+      .dpad .right { grid-area: 2 / 3; }
+      .dpad .down { grid-area: 3 / 2; }
+      .dpad .help-btn {
+        grid-area: 1 / 1;
+        border-style: dashed;
+        background: transparent;
+        color: var(--ink-soft);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 0; line-height: 1.05; padding: 0;
+      }
+      .help-btn .help-q { font-family: "Jua", sans-serif; font-size: 20px; color: var(--accent); }
+      .help-btn .help-label { font-size: 10.5px; font-weight: 800; }
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%; min-width: 0; }
+      .btn { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .board-status { word-break: keep-all; }
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        border-radius: 14px;
+        padding: 12px 8px;
+        min-height: 52px;
+        font-weight: 700; font-size: 15px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        transition: transform 0.08s ease, opacity 0.12s ease;
+        touch-action: manipulation;
+      }
+      .btn:active { transform: scale(0.97); }
+      .btn svg { width: 19px; height: 19px; flex: 0 0 auto; }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 14px rgba(240, 127, 46, 0.35); }
+      .btn:disabled { opacity: 0.42; cursor: default; }
+      .btn { position: relative; }
+      #hintBtn { overflow: visible; }
+      .btn .count-badge {
+        position: absolute; top: -7px; right: -5px;
+        min-width: 21px; height: 21px; padding: 0 5px;
+        border-radius: 999px;
+        background: var(--accent); color: #fff;
+        font-size: 12px; font-weight: 800; line-height: 21px; text-align: center;
+        box-shadow: 0 3px 8px rgba(240, 127, 46, 0.45);
+        pointer-events: none;
+      }
+      .overlay-actions .btn { flex: 1; }
+
+      .btn.small { min-height: 40px; padding: 8px 12px; font-size: 14px; }
+      .win-share { margin-top: 10px; }
+      .win-share .btn { width: 100%; }
+      .segmented.seg-2 { grid-template-columns: repeat(2, 1fr); }
+
+      /* ---------- timer mode ---------- */
+      .timer-hud {
+        grid-area: mission;
+        width: min(100%, 580px);
+        display: none;
+        align-items: center;
+        gap: 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 8px 16px 12px;
+        position: relative;
+        overflow: hidden;
+        transition: background 0.3s ease, border-color 0.3s ease;
+      }
+      .timer-hud.warn { border-color: #e8b34b; background: rgba(232, 179, 75, 0.10); }
+      .timer-hud.danger { border-color: #e08a7a; background: rgba(192, 57, 43, 0.08); }
+      .hud-bar {
+        position: absolute; left: 0; bottom: 0;
+        height: 5px; width: 100%;
+        background: #57a773;
+        border-radius: 0 99px 99px 0;
+        transition: width 0.12s linear, background 0.3s ease;
+      }
+      .timer-hud.warn .hud-bar { background: #e8a020; }
+      .timer-hud.danger .hud-bar { background: #c0392b; }
+      @media (min-width: 880px) { .timer-hud { width: 100%; } }
+      body.timer-running .timer-hud { display: flex; }
+      body.timer-running .mission { display: none; }
+      body.timer-running .panel-row { display: none; }
+      body.timer-running #historyBtn,
+      body.timer-running #answerBtn,
+      body.timer-running #shareBtn { display: none; }
+      body.timer-running #helpBtn { visibility: hidden; }
+      .hud-time { display: flex; flex-direction: column; line-height: 1.05; }
+      .hud-label { font-size: 11px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+      .hud-time b {
+        font-family: "Jua", sans-serif; font-weight: 400;
+        font-size: 36px; line-height: 1.05; font-variant-numeric: tabular-nums;
+      }
+      .hud-time.warn b { color: #d98a12; }
+      .hud-time.danger b { color: #c0392b; animation: hudPulse 1s ease-in-out infinite; }
+      @keyframes hudPulse { 50% { transform: scale(1.07); } }
+      .hud-stats { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-width: 0; }
+      .hud-stat { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+      .hud-stat b { font-family: "Jua", sans-serif; font-weight: 400; font-size: 22px; font-variant-numeric: tabular-nums; }
+      .hud-cat { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; white-space: nowrap; }
+      .hud-cat .mini-cat, .hud-cat .mini-target { width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; }
+      .hud-cat .mini-cat > svg, .hud-cat .mini-target > svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px rgba(70, 45, 20, 0.20)); }
+      .hud-cat .hud-arrow { width: 18px; display: grid; place-items: center; color: var(--accent); flex: 0 0 auto; }
+      .hud-cat .hud-arrow svg { width: 18px; height: auto; display: block; }
+      @media (max-width: 420px) {
+        .timer-hud { gap: 10px; padding: 7px 12px; }
+        .hud-time b { font-size: 30px; }
+        .hud-stats { gap: 11px; }
+        .hud-stat b { font-size: 19px; }
+      }
+      @media (max-width: 359px) {
+        .hud-cat .mini-cat, .hud-cat .mini-target { width: 30px; height: 30px; }
+        .hud-cat .hud-arrow { width: 13px; }
+        .hud-cat .hud-arrow svg { width: 13px; }
+      }
+      .setup-card { text-align: left; }
+      .setup-card h2 { text-align: center; }
+      .setup-label { font-size: 13px; font-weight: 800; color: var(--ink-soft); margin: 16px 0 7px; }
+      .setup-best { text-align: center; margin: 16px 0 4px; font-size: 14px; font-weight: 700; color: var(--ink-soft); min-height: 20px; }
+      .setup-best b { color: var(--ink); }
+      .setup-actions { display: flex; gap: 10px; margin-top: 16px; }
+      .setup-actions .btn { flex: 1; }
+      .result-card { text-align: center; }
+      .result-score { font-family: "Jua", sans-serif; font-size: 56px; line-height: 1.05; }
+      .result-score small { font-size: 24px; color: var(--ink-soft); }
+      .result-best { margin: 2px 0 14px; font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+      .result-best .new-record { color: var(--accent); }
+      .result-list {
+        text-align: left; margin: 0 0 18px; padding: 0; list-style: none;
+        max-height: 38dvh; overflow-y: auto;
+        border-top: 1px solid var(--line);
+      }
+      .result-list li {
+        display: flex; align-items: center; gap: 8px;
+        padding: 9px 2px; border-bottom: 1px solid var(--line);
+        font-size: 14.5px; font-weight: 600;
+      }
+      .result-list .r-no { color: var(--ink-soft); font-weight: 800; min-width: 26px; }
+      .result-list .r-main { flex: 1; min-width: 0; }
+      .result-list .r-score { font-family: "Jua", sans-serif; font-size: 18px; }
+      .result-list li.skipped { color: var(--ink-soft); }
+      .verdict-badge {
+        font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+        background: var(--chip); color: var(--ink-soft); border: 1px solid var(--line); white-space: nowrap;
+      }
+      .verdict-badge.perfect { background: #e2f2e8; color: #237a4c; border-color: #bfe3cf; }
+      .verdict-badge.down { background: #fdeeda; color: #b85c14; border-color: #f6d3ae; }
+      @media (prefers-color-scheme: dark) {
+        .verdict-badge.perfect { background: #1e3a2a; color: #7fd6a4; border-color: #2c5440; }
+        .verdict-badge.down { background: #40301c; color: #f5b878; border-color: #5c452a; }
+      }
+
+      /* ---------- history / share sheet ---------- */
+      .history-card { max-width: 560px; text-align: left; }
+      .history-head { display: flex; align-items: center; gap: 10px; }
+      .history-head h2 { flex: 1; margin: 0; font-size: 26px; }
+      .history-close {
+        width: 40px; height: 40px; flex: 0 0 auto;
+        border: 1px solid var(--line); background: var(--surface-2);
+        border-radius: 12px; display: grid; place-items: center; color: var(--ink-soft);
+      }
+      .history-close svg { width: 20px; height: 20px; }
+      .history-intro { margin: 6px 0 14px; font-size: 13.5px; }
+      .code-form { display: flex; gap: 8px; margin-bottom: 6px; }
+      .code-form input {
+        flex: 1; min-width: 0; font: inherit; font-size: 14px;
+        color: var(--ink); background: var(--surface-2);
+        border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+      }
+      .code-form input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+      /* Fallback sheet (clipboard blocked): the board link itself,
+         selectable so it can be copied by hand. */
+      .share-text {
+        width: 100%; font: inherit; font-size: 13.5px; line-height: 1.55;
+        color: var(--ink); background: var(--surface-2);
+        border: 1px solid var(--line); border-radius: 12px;
+        padding: 10px 12px; resize: none; word-break: break-all;
+      }
+      .share-text:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+      .share-actions { display: flex; flex-direction: column; gap: 8px; }
+      .share-actions .btn { width: 100%; }
+      .code-msg { min-height: 20px; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 8px; }
+      .code-msg.error { color: #c0392b; }
+      .history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .history-section-head {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 0 0 10px;
+      }
+      .history-section-head h3 {
+        margin: 0;
+        font-family: "Jua", "Pretendard Variable", sans-serif;
+        font-weight: 400;
+        font-size: 19px;
+        line-height: 1.2;
+      }
+      .history-section-count {
+        color: var(--ink-soft);
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      .history-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 12px;
+      }
+      @media (min-width: 560px) {
+        .history-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
+      .history-empty {
+        grid-column: 1 / -1;
+        border: 1px dashed var(--line); border-radius: 14px;
+        padding: 18px 14px; text-align: center;
+        color: var(--ink-soft); font-size: 14px; line-height: 1.55;
+      }
+      .history-entry { min-width: 0; }
+      .history-thumb {
+        position: relative;
+        display: block;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        padding: 0;
+        border: 4px solid var(--frame);
+        border-radius: 14px;
+        overflow: hidden;
+        color: var(--wall);
+        background:
+          repeating-conic-gradient(var(--tile-a) 0% 25%, var(--tile-b) 0% 50%);
+        background-size: calc(200% / var(--n, 9)) calc(200% / var(--n, 9));
+        transition: transform 0.1s ease;
+      }
+      .history-thumb:active { transform: scale(0.97); }
+      .history-entry.current .history-thumb { border-color: var(--accent); }
+      .history-thumb > svg { width: 100%; height: 100%; display: block; }
+      .thumb-badges {
+        position: absolute; left: 6px; top: 6px;
+        display: flex; gap: 4px; pointer-events: none;
+      }
+      .badge {
+        font-size: 11px; font-weight: 800; line-height: 1;
+        padding: 4px 7px; border-radius: 999px;
+        background: var(--chip); color: var(--ink-soft); border: 1px solid var(--line);
+      }
+      .badge.shared { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .badge.current { background: var(--frame); border-color: var(--frame); color: #fff; }
+      .history-caption {
+        margin-top: 6px;
+        text-align: center;
+        color: var(--ink-soft);
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 1.4;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .history-caption b { color: var(--ink); }
+      .history-actions {
+        display: flex; justify-content: center; gap: 4px; margin-top: 2px;
+      }
+      .history-actions button {
+        border: 0; background: transparent; color: var(--ink-soft);
+        font-size: 12.5px; font-weight: 700; padding: 5px 7px;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      @media (max-width: 879px) {
+        body { padding: 10px 14px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+        .layout {
+          gap: 8px;
+          /* Only the board shrinks to fit the height. Title and controls
+             always use the full width so their text never gets squeezed. */
+          /* 312px = everything that is not the board (mission 51 +
+             panel 224 + gaps/padding 37). The panel is three action
+             rows again now that 정답 보기 is a chip up top, so on a
+             phone the board goes back to filling the full width. */
+          --board-size: min(100%, 580px, max(220px, calc(100dvh - 312px - var(--bottom-padding, 0px))));
+        }
+        .mission, .timer-hud, .panel { width: min(100%, 580px); }
+        .board-wrap { width: var(--board-size); }
+        body.timer-running .layout {
+          --board-size: min(100%, 580px, max(220px, calc(100dvh - 274px - var(--bottom-padding, 0px))));
+        }
+        .mission { gap: 8px; flex-wrap: nowrap; min-height: 51px; }
+        .mission-goal { gap: 5px; padding: 3px 10px 3px 4px; }
+        .mission-pic { width: 43px; height: 43px; }
+        .mission-arrow, .mission-arrow svg { width: 23px; }
+        /* Once the hint chip appears the row holds goal + three chips;
+           shrink the goal pictures and chips a notch so it still fits
+           one line instead of squeezing the board. */
+        .mission:has(.hint-chip.show) { gap: 6px; }
+        .mission:has(.hint-chip.show) .mission-pic { width: 32px; height: 32px; }
+        .mission:has(.hint-chip.show) .mission-arrow,
+        .mission:has(.hint-chip.show) .mission-arrow svg { width: 16px; }
+        .mission:has(.hint-chip.show) .chips { gap: 6px; }
+        .mission:has(.hint-chip.show) .chip { padding: 4px 8px; font-size: 12.5px; }
+        .mission:has(.hint-chip.show) .chip.answer-chip { padding: 6px 9px; }
+        .chips { flex: 0 0 auto; }
+        .chip { padding: 5px 10px; font-size: 13px; }
+        .chip b { font-size: 16px; }
+        .panel { gap: 8px; }
+        .panel .controls { order: -1; }
+        .controls {
+          grid-template-columns: auto minmax(0, 1fr);
+          justify-items: stretch;
+          gap: 12px;
+          padding: 10px 12px;
+        }
+        .dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 5px; }
+        .dpad .center .mini-cat { width: 42px; height: 42px; }
+        .dpad .center .mini-cat > svg { width: 48px; height: 48px; }
+        .actions { gap: 7px; align-content: center; }
+        .actions .btn { min-height: 42px; padding: 4px 2px; font-size: 14px; }
+        .actions .btn svg { display: none; }
+        .segmented { padding: 4px; gap: 4px; }
+        .segmented button { min-height: 42px; padding: 6px 2px; font-size: 14px; white-space: nowrap; }
+        .icon-btn { width: 46px; flex-basis: 46px; }
+      }
+      @media (max-width: 359px) {
+        .mission { min-height: 44px; }
+        .mission-pic { width: 32px; height: 32px; }
+        .mission-arrow, .mission-arrow svg { width: 16px; }
+        .chip.answer-chip { padding: 6px 9px; }
+        .controls { gap: 10px; padding: 10px; }
+        .dpad { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); }
+        .dpad .center .mini-cat { width: 38px; height: 38px; }
+        .dpad .center .mini-cat > svg { width: 44px; height: 44px; }
+        .actions .btn { font-size: 13px; }
+        .segmented button { font-size: 13px; }
+        .icon-btn { width: 42px; flex-basis: 42px; }
+        .chip { padding: 4px 8px; font-size: 12.5px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .piece { transition-duration: 0.01s; }
+        .target-cell svg, .hint-arrow .badge, .mission-arrow svg,
+        .preview-land.on-target .ring,
+        .piece.landed .token,
+        .piece.celebrate .token { animation: none; }
+        .star-bit { display: none; }
+        .confetti { display: none; }
+        /* Onboarding demos hold their finished pose instead of looping. */
+        .demo-piece, .demo-arrow, .demo-mark, .demo-verdict { animation: none; }
+        .demo-arrow { opacity: 0; }
+        .anim-slide1 { transform: translateX(300%); opacity: 1; }
+        .anim-slide2 { transform: translateX(200%); opacity: 1; }
+        .anim-helper3 { transform: translateY(100%); opacity: 1; }
+        .anim-main3 { transform: translateX(200%); opacity: 1; }
+        .anim-mark-check2, .anim-mark-check3 { opacity: 1; }
+        .demo-verdict { opacity: 1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="mission" id="mission" aria-label="이번 판 목표">
+        <div class="mission-goal" aria-hidden="true">
+          <span class="mission-pic" id="missionCat"></span>
+          <span class="mission-arrow"><svg viewBox="0 0 36 24"><path d="M3 9h17V4l13 8-13 8v-5H3z" fill="currentColor"/></svg></span>
+          <span class="mission-pic" id="missionTarget"></span>
+        </div>
+        <div class="chips">
+          <span class="chip hint-chip" id="hintChip"><span class="label">힌트</span><b id="hintCount">0</b><span class="label">번</span></span>
+          <button class="chip answer-chip" id="answerBtn" type="button" aria-label="정답 횟수 보기"></button>
+          <span class="chip"><span class="label">이동</span><b id="moveCount">0</b><span class="label">번</span></span>
+        </div>
+      </section>
+
+      <section class="timer-hud" id="timerHud" aria-label="타이머 모드 현황">
+        <div class="hud-time" id="hudTimeWrap">
+          <span class="hud-label">남은 시간</span>
+          <b id="hudTime">3:00</b>
+        </div>
+        <div class="hud-stats">
+          <span class="hud-cat" id="hudCat"></span>
+          <span class="hud-stat"><span class="hud-label">이동</span><b id="hudMoves">0</b></span>
+          <span class="hud-stat"><span class="hud-label">푼 문제</span><b id="hudSolved">0</b></span>
+          <span class="hud-stat"><span class="hud-label">점수</span><b id="hudScore">0</b></span>
+        </div>
+        <div class="hud-bar" id="hudBar" aria-hidden="true"></div>
+      </section>
+
+      <section class="board-wrap">
+        <div class="board" id="board" role="application" aria-label="미끄럼 퍼즐 보드. 고양이를 고른 뒤 방향 버튼이나 스와이프로 미끄러뜨리세요.">
+          <div class="target-cell" id="targetCell" aria-hidden="true"></div>
+          <div id="trailLayer"></div>
+          <div id="wallLayer"></div>
+          <div id="previewLayer"></div>
+          <div id="pieceLayer"></div>
+          <div id="hintLayer"></div>
+          <div id="fxLayer"></div>
+          <div class="overlay" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+            <div class="overlay-card">
+              <div class="verdict" id="winVerdict"></div>
+              <h2 id="winTitle">츄르 도착!</h2>
+              <p id="winText"></p>
+              <div class="overlay-actions">
+                <button class="btn" id="retryBtn" type="button">같은 판 다시</button>
+                <button class="btn primary" id="nextBtn" type="button">새 판 하기</button>
+              </div>
+              <div class="win-share">
+                <button class="btn" id="winShareBtn" type="button"></button>
+              </div>
+            </div>
+          </div>
+          <div class="overlay" id="loadingOverlay" aria-hidden="true">
+            <div class="overlay-card loading-card" id="loadingText">새 판 만드는 중…</div>
+          </div>
+        </div>
+        <p class="board-status" id="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-label="조작">
+        <div class="panel-row">
+          <div class="segmented seg-2 seg-mode" role="group" aria-label="모드">
+            <button type="button" data-mode="normal" class="active" aria-label="일반 모드">일반</button>
+            <button type="button" data-mode="timer" aria-label="타이머 모드">타이머</button>
+          </div>
+          <div class="segmented seg-diff" role="group" aria-label="난이도">
+            <button type="button" data-difficulty="easy">쉬움</button>
+            <button type="button" data-difficulty="normal" class="active">보통</button>
+            <button type="button" data-difficulty="hard">어려움</button>
+          </div>
+          <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="소리 켜기/끄기"></button>
+        </div>
+
+        <div class="controls">
+          <div class="dpad" aria-label="방향 버튼">
+            <button type="button" class="help-btn" id="helpBtn" aria-label="게임 방법 보기">
+              <span class="help-q" aria-hidden="true">?</span>
+              <span class="help-label" aria-hidden="true">방법</span>
+            </button>
+            <button type="button" class="up" data-dir="up" aria-label="위로 미끄러뜨리기"></button>
+            <button type="button" class="left" data-dir="left" aria-label="왼쪽으로 미끄러뜨리기"></button>
+            <div class="center"><div class="mini-cat" id="selectedCat" aria-hidden="true"></div></div>
+            <button type="button" class="right" data-dir="right" aria-label="오른쪽으로 미끄러뜨리기"></button>
+            <button type="button" class="down" data-dir="down" aria-label="아래로 미끄러뜨리기"></button>
+          </div>
+          <div class="actions">
+            <button class="btn" id="undoBtn" type="button"></button>
+            <button class="btn" id="hintBtn" type="button"></button>
+            <button class="btn" id="restartBtn" type="button"></button>
+            <button class="btn primary" id="newBtn" type="button"></button>
+            <button class="btn" id="historyBtn" type="button"></button>
+            <button class="btn" id="shareBtn" type="button" aria-label="이 판 링크 복사하기"></button>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <div class="overlay" id="timerSetupOverlay" role="dialog" aria-modal="true" aria-labelledby="timerSetupTitle">
+      <div class="overlay-card setup-card">
+        <h2 id="timerSetupTitle">타이머 모드</h2>
+        <div class="setup-label">시간</div>
+        <div class="segmented" role="group" aria-label="제한 시간">
+          <button type="button" data-minutes="1">1분</button>
+          <button type="button" data-minutes="3" class="active">3분</button>
+          <button type="button" data-minutes="5">5분</button>
+        </div>
+        <div class="setup-label">난이도</div>
+        <div class="segmented" role="group" aria-label="타이머 난이도">
+          <button type="button" data-timer-difficulty="easy">쉬움</button>
+          <button type="button" data-timer-difficulty="normal" class="active">보통</button>
+          <button type="button" data-timer-difficulty="hard">어려움</button>
+        </div>
+        <p class="setup-best" id="timerBestLine"></p>
+        <div class="setup-actions">
+          <button class="btn" id="timerCancelBtn" type="button">취소</button>
+          <button class="btn primary" id="timerStartBtn" type="button">시작</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="timerResultOverlay" role="dialog" aria-modal="true" aria-labelledby="timerResultTitle">
+      <div class="overlay-card result-card">
+        <h2 id="timerResultTitle">시간 종료!</h2>
+        <div class="result-score"><span id="resultScore">0</span><small>점</small></div>
+        <p class="result-best" id="resultBestLine"></p>
+        <ul class="result-list" id="resultList"></ul>
+        <div class="overlay-actions">
+          <button class="btn" id="resultNormalBtn" type="button">일반 모드</button>
+          <button class="btn primary" id="resultRetryBtn" type="button">다시 하기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="historyOverlay" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="overlay-card history-card">
+        <div class="history-head">
+          <h2 id="historyTitle">지난 판</h2>
+          <button class="history-close" id="historyCloseBtn" type="button" aria-label="지난 판 닫기"></button>
+        </div>
+        <p class="history-intro">움직인 판은 이 기기에 저장돼요. 받은 링크나 판 코드를 아래에 붙여넣으면 그 판이 열려요.</p>
+        <form class="code-form" id="codeForm">
+          <input id="codeInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 placeholder="링크나 판 코드 붙여넣기" aria-label="공유 링크나 판 코드" />
+          <button class="btn small" id="codePasteBtn" type="button">붙여넣기</button>
+          <button class="btn small primary" type="submit">불러오기</button>
+        </form>
+        <div class="code-msg" id="codeMsg" aria-live="polite"></div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="shareOverlay" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="overlay-card">
+        <h2 id="shareTitle">이 판 링크</h2>
+        <p>링크를 복사해서 보내세요.<br>누르면 이 판이 그대로 열려요.</p>
+        <textarea class="share-text" id="shareInput" rows="4" readonly
+                  autocomplete="off" spellcheck="false"
+                  aria-label="이 판 링크"></textarea>
+        <div class="code-msg" id="shareMsg" aria-live="polite"></div>
+        <div class="share-actions">
+          <button class="btn primary" id="shareCopyBtn" type="button">링크 복사</button>
+          <button class="btn" id="shareCloseBtn" type="button">닫기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="onboardOverlay" role="dialog" aria-modal="true"
+         aria-labelledby="onboardTitle" aria-describedby="onboardSub">
+      <div class="overlay-card onboard-card">
+        <div class="onboard-top">
+          <div class="onboard-dots" id="onboardDots" role="group" aria-label="온보딩 단계"></div>
+          <button class="onboard-skip" id="onboardSkipBtn" type="button">건너뛰기</button>
+        </div>
+        <div class="onboard-demo" id="onboardDemo" aria-hidden="true"></div>
+        <h2 class="onboard-title" id="onboardTitle"></h2>
+        <p class="onboard-sub" id="onboardSub"></p>
+        <div class="onboard-actions">
+          <button class="btn" id="onboardPrevBtn" type="button">이전</button>
+          <button class="btn primary" id="onboardNextBtn" type="button">다음</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+        var DIRS = {
+          up:    { dx: 0, dy: -1, name: "위로",     angle: -90 },
+          down:  { dx: 0, dy: 1,  name: "아래로",   angle: 90 },
+          left:  { dx: -1, dy: 0, name: "왼쪽으로",   angle: 180 },
+          right: { dx: 1, dy: 0,  name: "오른쪽으로", angle: 0 }
+        };
+        var DIR_KEYS = ["up", "down", "left", "right"];
+        // One soft pastel family per cat, shared by every drawing of it:
+        // the round cat head and its churu tube. The goal cat keeps its
+        // own color and pattern and wears a yellow star badge, matching
+        // the yellow star under the churu at the destination.
+        var CATS = [
+          { name: "치즈",   body: "#ffa63d", dark: "#c2610e", face: "#fff3e0", ear: "#ffb3a0", earOut: "#e07f16", stripes: true,  tint: "#ffd9a8", accent: "#f07f2e", eye: "#5b3410", whisker: "#b96a1e", muzzle: "#fff3e0" },
+          { name: "고등어", body: "#7aa7c9", dark: "#3c6488", face: "#eef6fb", ear: "#ffc2cf", earOut: "#4a7396", stripes: true,  tint: "#c3dcee", accent: "#4a7fa8", eye: "#1e4d63", whisker: "#4a7396", muzzle: "#eef6fb" },
+          { name: "까망",   body: "#3d434f", dark: "#23272f", face: "#98a2ae", ear: "#ff9fb0", earOut: "#5a6270", stripes: false, tint: "#b9c1cc", accent: "#3d434f", eye: "#ffb020", pupil: true, whisker: "#e8edf2", muzzle: "#98a2ae" },
+          { name: "하양",   body: "#ffffff", dark: "#d96a82", face: "#ffe7ec", ear: "#ffb3c2", earOut: "#f6c3cf", stripes: false, tint: "#ffd7e0", accent: "#ef7d97", eye: "#2b7cd3", whisker: "#d98a9c", muzzle: "#ffe7ec" },
+          { name: "삼색",   body: "#fff6ea", dark: "#8a5a2b", face: "#ffffff", ear: "#ffc2cf", earOut: "#c08b4e", stripes: false, tint: "#f3ddba", accent: "#c47b3a", eyeL: "#2b7cd3", eyeR: "#e8a020", whisker: "#a97a4a", patches: true, muzzle: "#ffffff" }
+        ];
+        // Difficulty is the board's structure, not how many moves the answer takes:
+        // board size, cat count, wall density, how exposed the target cell is,
+        // and how much staging other cats the solution structurally requires.
+        var DIFFICULTY = {
+          easy: {
+            label: "쉬움", n: 8, cats: 4, corners: 9, extra: 5, targetType: "half",
+            limit: 40000, budget: 500,
+            hint: "츄르 한쪽만 벽이 받쳐줘요. 다른 고양이도 움직여서 길을 만들어야 해요.",
+            req: function (m) { return m.blockerMoves >= 2 && m.targetMoves >= 2; }
+          },
+          normal: {
+            label: "보통", n: 9, cats: 5, corners: 11, extra: 7, targetType: "open",
+            limit: 120000, budget: 1000,
+            hint: "츄르 사방이 열려 있어요. 뒤에 받침 고양이를 세워야 멈출 수 있어요.",
+            req: function (m) {
+              return m.backstopKind === "cat" && m.backstopMoved &&
+                     m.blockerMoves >= 2 && m.targetMoves >= 2;
+            }
+          },
+          hard: {
+            label: "어려움", n: 10, cats: 5, corners: 14, extra: 9, targetType: "open",
+            limit: 110000, budget: 1300,
+            hint: "츄르 사방이 열려 있고 벽도 촘촘해요. 여러 고양이를 차례로 세워야 해요.",
+            req: function (m) {
+              return m.backstopKind === "cat" && m.backstopMoved &&
+                     m.distinctBlockers >= 2 && m.blockerMoves >= 3 && m.targetMoves >= 3;
+            }
+          }
+        };
+
+        var boardEl = document.getElementById("board");
+        var targetCellEl = document.getElementById("targetCell");
+        var wallLayer = document.getElementById("wallLayer");
+        var pieceLayer = document.getElementById("pieceLayer");
+        var trailLayer = document.getElementById("trailLayer");
+        var hintLayer = document.getElementById("hintLayer");
+        var previewLayer = document.getElementById("previewLayer");
+        var fxLayer = document.getElementById("fxLayer");
+        var statusEl = document.getElementById("status");
+        var moveCountEl = document.getElementById("moveCount");
+        var missionEl = document.getElementById("mission");
+        var missionCat = document.getElementById("missionCat");
+        var missionTarget = document.getElementById("missionTarget");
+        var hintChip = document.getElementById("hintChip");
+        var hintCountEl = document.getElementById("hintCount");
+        var selectedCatEl = document.getElementById("selectedCat");
+        var winOverlay = document.getElementById("winOverlay");
+        var winVerdict = document.getElementById("winVerdict");
+        var winText = document.getElementById("winText");
+        var loadingOverlay = document.getElementById("loadingOverlay");
+        var undoBtn = document.getElementById("undoBtn");
+        var answerBtn = document.getElementById("answerBtn");
+
+        var state = {
+          difficulty: "normal",
+          board: null,
+          positions: [],
+          selected: 0,
+          moves: 0,
+          hints: 0,
+          history: [],
+          won: false,
+          animating: false,
+          sound: true,
+          boardNo: 0,
+          solved: 0,
+          perfect: 0,
+          hintKey: null,
+          answerShown: false,
+          currentCode: null,
+          currentSource: "mine",
+          currentBest: null,
+          entryCounted: false,
+          mode: "normal"
+        };
+        var pieceEls = [];
+
+        /* ---------- icons & cat art ---------- */
+        // Shared cute face for every cat: big glossy eyes, pink nose,
+        // small mouth, blush.
+        function catFace(cat, eyeY, muzzleY, spread) {
+          var eyeL = cat.eyeL || cat.eye, eyeR = cat.eyeR || cat.eye;
+          var pupil = cat.pupil
+            ? '<circle cx="' + (50 - spread) + '" cy="' + eyeY + '" r="2.2" fill="#3a2a10"/>' +
+              '<circle cx="' + (50 + spread) + '" cy="' + eyeY + '" r="2.2" fill="#3a2a10"/>'
+            : "";
+          return '<ellipse cx="' + (50 - spread - 10) + '" cy="' + (eyeY + 11) + '" rx="6.2" ry="3.6" fill="#ff9fb0" opacity="0.55"/>' +
+            '<ellipse cx="' + (50 + spread + 10) + '" cy="' + (eyeY + 11) + '" rx="6.2" ry="3.6" fill="#ff9fb0" opacity="0.55"/>' +
+            '<ellipse cx="50" cy="' + muzzleY + '" rx="15.5" ry="10.5" fill="' + cat.muzzle + '"/>' +
+            '<ellipse cx="' + (50 - spread) + '" cy="' + eyeY + '" rx="4.5" ry="6.1" fill="' + eyeL + '"/>' +
+            '<ellipse cx="' + (50 + spread) + '" cy="' + eyeY + '" rx="4.5" ry="6.1" fill="' + eyeR + '"/>' +
+            pupil +
+            '<circle cx="' + (50 - spread - 1.5) + '" cy="' + (eyeY - 2.4) + '" r="1.7" fill="#ffffff"/>' +
+            '<circle cx="' + (50 + spread - 1.5) + '" cy="' + (eyeY - 2.4) + '" r="1.7" fill="#ffffff"/>' +
+            '<path d="M45.6 ' + (muzzleY - 4.6) + ' Q50 ' + (muzzleY - 6.2) + ' 54.4 ' + (muzzleY - 4.6) +
+            ' Q53.2 ' + (muzzleY + 0.2) + ' 50 ' + (muzzleY + 0.9) + ' Q46.8 ' + (muzzleY + 0.2) + ' 45.6 ' + (muzzleY - 4.6) + ' Z" fill="#f2788c"/>' +
+            '<path d="M50 ' + (muzzleY + 0.9) + ' q0 3.8 -5.4 3.8 M50 ' + (muzzleY + 0.9) + ' q0 3.8 5.4 3.8" ' +
+            'stroke="#8a5a44" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+        }
+        function catSVG(cat, goal) {
+          // Every cat: one round head with soft ears, nothing behind it.
+          // The goal cat additionally wears a big yellow star badge on
+          // its forehead — the same yellow as the destination star — so
+          // it still reads as a cat first and as the goal second.
+          var earL = cat.patches ? "#ffa63d" : cat.earOut;
+          var earR = cat.patches ? "#3d434f" : cat.earOut;
+          var patches = cat.patches
+            ? '<ellipse cx="32" cy="40" rx="11.5" ry="13" fill="#ffa63d" transform="rotate(-16 32 40)"/>' +
+              '<ellipse cx="68" cy="40" rx="11.5" ry="13" fill="#3d434f" transform="rotate(16 68 40)"/>'
+            : "";
+          var stripes = cat.stripes
+            ? '<path d="M42 28 q1 6 0 11 M50 26 v12 M58 28 q-1 6 0 11" stroke="' + cat.dark +
+              '" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.45"/>' +
+              '<path d="M20.5 58 h8.5 M79.5 58 h-8.5" stroke="' + cat.dark +
+              '" stroke-width="4.4" stroke-linecap="round" opacity="0.4"/>'
+            : "";
+          return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+            '<path d="M30 43 L22.5 17 Q21.5 11.5 26.5 13.5 L46 26 Q35 33 30 43 Z" fill="' + earL + '"/>' +
+            '<path d="M70 43 L77.5 17 Q78.5 11.5 73.5 13.5 L54 26 Q65 33 70 43 Z" fill="' + earR + '"/>' +
+            '<path d="M29.5 35 L26 20.5 L38 27.5 Q32.5 30.5 29.5 35 Z" fill="' + cat.ear + '"/>' +
+            '<path d="M70.5 35 L74 20.5 L62 27.5 Q67.5 30.5 70.5 35 Z" fill="' + cat.ear + '"/>' +
+            '<circle cx="50" cy="56" r="37" fill="' + cat.body + '" stroke="' + cat.dark + '" stroke-width="3"/>' +
+            patches + stripes +
+            '<ellipse cx="35" cy="37" rx="12" ry="7.5" fill="#ffffff" opacity="0.16" transform="rotate(-24 35 37)"/>' +
+            '<path d="M19 68 l10.5 1.8 M20.5 75 l9.5 -1.2 M81 68 L70.5 69.8 M79.5 75 L70 73.8" stroke="' +
+            cat.whisker + '" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>' +
+            catFace(cat, 55, 70, 13) +
+            (goal ? goalStarBadge() : "") +
+            "</svg>";
+        }
+        // Destination star: fat points (inner radius 29 against outer
+        // 42) with round joins, so it reads as a plush sticker, not a
+        // sharp badge.
+        var STAR_POINTS = "50 9 67 27.5 89.9 38 77.6 60 74.7 85 50 80 25.3 85 22.4 60 10.1 38 33 27.5";
+        // Goal badge: a yellow star pinned on the forehead, between the
+        // ears. Same fill and stroke as the destination star, with a
+        // white sticker halo so it pops on every coat color. It sits
+        // well inside the head's silhouette, so nothing leaves the cell.
+        var BADGE_POINTS = "50 15.5 54.1 25.3 64.6 26.2 56.6 33.2 59 43.4 50 37.9 41 43.4 43.4 33.2 35.4 26.2 45.9 25.3";
+        function goalStarBadge() {
+          return '<polygon points="' + BADGE_POINTS + '" fill="#ffffff" stroke="#ffffff" ' +
+            'stroke-width="7" stroke-linejoin="round"/>' +
+            '<polygon points="' + BADGE_POINTS + '" fill="#ffc93c" stroke="#e09612" ' +
+            'stroke-width="3" stroke-linejoin="round"/>' +
+            '<polygon points="' + BADGE_POINTS + '" fill="#ffdd6b" ' +
+            'transform="translate(50 30) scale(0.6) translate(-50 -30)"/>';
+        }
+        function goalCatSVG(cat) {
+          return catSVG(cat, true);
+        }
+        function targetSVG(cat) {
+          // Destination: a yellow chubby star is the background shape, and
+          // a smiling churu tube in the goal cat's color sits on top.
+          return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+            '<polygon points="' + STAR_POINTS + '" fill="#ffc93c" stroke="#e09612" ' +
+            'stroke-width="4.5" stroke-linejoin="round"/>' +
+            '<polygon points="' + STAR_POINTS + '" fill="#ffdd6b" ' +
+            'transform="translate(50 51) scale(0.84) translate(-50 -51)"/>' +
+            '<path d="M25 24 l1.8 4.6 4.6 1.8 -4.6 1.8 L25 36.8 l-1.8 -4.6 -4.6 -1.8 4.6 -1.8 Z" fill="#ffffff" opacity="0.95"/>' +
+            '<path d="M76 27 l1.4 3.6 3.6 1.4 -3.6 1.4 L76 37 l-1.4 -3.6 -3.6 -1.4 3.6 -1.4 Z" fill="#ffffff" opacity="0.9"/>' +
+            '<ellipse cx="52" cy="75.5" rx="13.5" ry="3.8" fill="rgba(160,90,0,0.22)"/>' +
+            '<g transform="rotate(-12 50 52)">' +
+              '<rect x="38.5" y="33" width="23" height="40" rx="8.5" fill="#fff7ea" stroke="#c97b3f" stroke-width="2.6"/>' +
+              '<rect x="40.5" y="25.5" width="19" height="9.5" rx="4.2" fill="' + cat.accent + '"/>' +
+              '<path d="M45 28 v4.5 M50 28 v4.5 M55 28 v4.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.55"/>' +
+              '<rect x="39.8" y="49" width="20.4" height="15.5" fill="' + cat.tint + '"/>' +
+              '<circle cx="45.2" cy="42.5" r="1.9" fill="#7a4a21"/>' +
+              '<circle cx="54.8" cy="42.5" r="1.9" fill="#7a4a21"/>' +
+              '<path d="M47.6 45.6 q2.4 2 4.8 0" stroke="#7a4a21" stroke-width="1.9" fill="none" stroke-linecap="round"/>' +
+              '<ellipse cx="42.6" cy="45.4" rx="2.6" ry="1.6" fill="#ff9fb0" opacity="0.7"/>' +
+              '<ellipse cx="57.4" cy="45.4" rx="2.6" ry="1.6" fill="#ff9fb0" opacity="0.7"/>' +
+              '<ellipse cx="50" cy="59.5" rx="4.4" ry="3.5" fill="' + cat.accent + '"/>' +
+              '<circle cx="44.2" cy="55.9" r="1.9" fill="' + cat.accent + '"/>' +
+              '<circle cx="47.7" cy="54.4" r="2" fill="' + cat.accent + '"/>' +
+              '<circle cx="52.3" cy="54.4" r="2" fill="' + cat.accent + '"/>' +
+              '<circle cx="55.8" cy="55.9" r="1.9" fill="' + cat.accent + '"/>' +
+              '<path d="M43 68.8 h14" stroke="' + cat.accent + '" stroke-width="2.3" stroke-linecap="round" opacity="0.65"/>' +
+              '<rect x="41.2" y="36" width="3.4" height="32" rx="1.7" fill="#ffffff" opacity="0.5"/>' +
+            "</g></svg>";
+        }
+        function arrowSVG(angle) {
+          return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" style="transform:rotate(' + angle + 'deg)">' +
+            '<path d="M4 12h15M13 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        }
+        var ICONS = {
+          undo: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5L4 9l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h9a7 7 0 0 1 0 14h-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+          hint: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18h6M10 21h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+          restart: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v5h-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          shuffle: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h4l8 12h4M4 18h4l2.5-3.8M13.5 9.8L16 6h4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 3.5L20 6l-2.5 2.5M17.5 15.5L20 18l-2.5 2.5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          soundOn: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z" fill="currentColor"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+          soundOff: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+          list: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg>',
+          share: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
+          answer: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2.2"/></svg>',
+          close: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+        };
+
+        /* ---------- sound ---------- */
+        var audioCtx = null;
+        function ensureAudio() {
+          if (!state.sound) return null;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            return audioCtx;
+          } catch (e) { return null; }
+        }
+        function playSlide() {
+          var ctx = ensureAudio(); if (!ctx) return;
+          var t = ctx.currentTime;
+          var len = Math.floor(ctx.sampleRate * 0.18);
+          var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          var data = buffer.getChannelData(0);
+          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          var src = ctx.createBufferSource(); src.buffer = buffer;
+          var filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 1.4;
+          filter.frequency.setValueAtTime(1100, t);
+          filter.frequency.exponentialRampToValueAtTime(340, t + 0.16);
+          var gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.10, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+          src.start(t);
+          var osc = ctx.createOscillator(); osc.type = "sine";
+          osc.frequency.setValueAtTime(190, t + 0.17);
+          osc.frequency.exponentialRampToValueAtTime(110, t + 0.26);
+          var og = ctx.createGain();
+          og.gain.setValueAtTime(0.0001, t + 0.17);
+          og.gain.exponentialRampToValueAtTime(0.14, t + 0.19);
+          og.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(og); og.connect(ctx.destination);
+          osc.start(t + 0.17); osc.stop(t + 0.3);
+        }
+        function playWin() {
+          var ctx = ensureAudio(); if (!ctx) return;
+          var notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach(function (freq, i) {
+            var t = ctx.currentTime + i * 0.11;
+            var osc = ctx.createOscillator(); osc.type = "triangle"; osc.frequency.value = freq;
+            var gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.36);
+          });
+        }
+        function buzz(pattern) {
+          if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+        }
+
+        /* ---------- puzzle core ---------- */
+        var DIR_LIST = [DIRS.up, DIRS.down, DIRS.left, DIRS.right];
+
+        // For every cell and direction, the cells a slide passes through
+        // until a wall or the board edge (cats handled at slide time).
+        function buildRays(n, vW, hW) {
+          var rays = new Array(n * n);
+          for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+            var per = new Array(4);
+            for (var di = 0; di < 4; di++) {
+              var d = DIR_LIST[di], cells = [], cx = x, cy = y;
+              while (true) {
+                var nx = cx + d.dx, ny = cy + d.dy;
+                if (nx < 0 || nx >= n || ny < 0 || ny >= n) break;
+                if (d.dx === 1 && vW.has(cy * n + cx)) break;
+                if (d.dx === -1 && vW.has(cy * n + cx - 1)) break;
+                if (d.dy === 1 && hW.has(cy * n + cx)) break;
+                if (d.dy === -1 && hW.has((cy - 1) * n + cx)) break;
+                cx = nx; cy = ny; cells.push(cy * n + cx);
+              }
+              per[di] = cells;
+            }
+            rays[y * n + x] = per;
+          }
+          return rays;
+        }
+
+        function slideEnd(rays, pos, di, all, skip) {
+          var ray = rays[pos][di], end = pos;
+          for (var r = 0; r < ray.length; r++) {
+            var c = ray[r], blocked = false;
+            for (var i = 0; i < all.length; i++) {
+              if (i !== skip && all[i] === c) { blocked = true; break; }
+            }
+            if (blocked) break;
+            end = c;
+          }
+          return end;
+        }
+
+        function slidePath(board, pos, di, all, skip) {
+          var ray = board.rays[pos][di], path = [];
+          for (var r = 0; r < ray.length; r++) {
+            var c = ray[r], blocked = false;
+            for (var i = 0; i < all.length; i++) {
+              if (i !== skip && all[i] === c) { blocked = true; break; }
+            }
+            if (blocked) break;
+            path.push(c);
+          }
+          return { end: path.length ? path[path.length - 1] : pos, path: path };
+        }
+
+        // BFS over (target cat, sorted other cats). Exact optimum when solved
+        // within the expansion limit; "unknown" past it, never a wrong answer.
+        // Returns {status, depth, path:[{from,to,di}], explored}.
+        function solve(board, positions, limit) {
+          var n = board.n, base = n * n, ti = board.targetIdx, cats = positions.length;
+          var t0 = positions[ti];
+          if (t0 === board.target) return { status: "solved", depth: 0, path: [], explored: 0 };
+          var cap = limit + 2;
+          var states = new Int16Array(cap * cats);
+          var parent = new Int32Array(cap);
+          var moveFrom = new Int16Array(cap);
+          var moveTo = new Int16Array(cap);
+          var moveDir = new Int8Array(cap);
+          var depthA = new Int16Array(cap);
+          var blockers = [], i;
+          for (i = 0; i < cats; i++) if (i !== ti) blockers.push(positions[i]);
+          blockers.sort(function (a, b) { return a - b; });
+          states[0] = t0;
+          for (i = 0; i < blockers.length; i++) states[1 + i] = blockers[i];
+          parent[0] = -1;
+          var seen = new Set();
+          var k0 = states[0];
+          for (i = 1; i < cats; i++) k0 = k0 * base + states[i];
+          seen.add(k0);
+          var count = 1, head = 0, expanded = 0;
+          var all = new Array(cats), nb = new Array(cats - 1);
+          while (head < count) {
+            var idx = head++, off = idx * cats;
+            if (++expanded > limit) return { status: "unknown", explored: expanded };
+            for (i = 0; i < cats; i++) all[i] = states[off + i];
+            var d = depthA[idx];
+            for (var ci = 0; ci < cats; ci++) {
+              for (var di = 0; di < 4; di++) {
+                var end = slideEnd(board.rays, all[ci], di, all, ci);
+                if (end === all[ci]) continue;
+                var nt, nbLen = cats - 1;
+                if (ci === 0) {
+                  nt = end;
+                  for (i = 0; i < nbLen; i++) nb[i] = all[1 + i];
+                } else {
+                  nt = all[0];
+                  for (i = 0; i < nbLen; i++) nb[i] = all[1 + i];
+                  nb[ci - 1] = end;
+                  for (i = 1; i < nbLen; i++) {
+                    var v = nb[i], j = i - 1;
+                    while (j >= 0 && nb[j] > v) { nb[j + 1] = nb[j]; j--; }
+                    nb[j + 1] = v;
+                  }
+                }
+                var k = nt;
+                for (i = 0; i < nbLen; i++) k = k * base + nb[i];
+                if (seen.has(k)) continue;
+                seen.add(k);
+                var noff = count * cats;
+                states[noff] = nt;
+                for (i = 0; i < nbLen; i++) states[noff + 1 + i] = nb[i];
+                parent[count] = idx;
+                moveFrom[count] = all[ci];
+                moveTo[count] = end;
+                moveDir[count] = di;
+                depthA[count] = d + 1;
+                count++;
+                if (nt === board.target) {
+                  var path = [], cur = count - 1;
+                  while (parent[cur] >= 0) {
+                    path.push({ from: moveFrom[cur], to: moveTo[cur], di: moveDir[cur] });
+                    cur = parent[cur];
+                  }
+                  path.reverse();
+                  return { status: "solved", depth: d + 1, path: path, explored: expanded };
+                }
+                if (count >= cap) return { status: "unknown", explored: expanded };
+              }
+            }
+          }
+          return { status: "unsolvable", explored: expanded };
+        }
+
+        // Structural facts about a solution: who has to move, and what stops
+        // the target cat on the final slide. Difficulty is judged on these.
+        function solutionMetrics(board, res) {
+          var pos = board.initial.slice(), ti = board.targetIdx, n = board.n;
+          var blockerMoves = 0, targetMoves = 0, targetTurns = 0, prevDir = -1, distinct = {};
+          var backstopCat = -1, backstopKind = null;
+          res.path.forEach(function (m, step) {
+            var catIdx = pos.indexOf(m.from);
+            m.catIdx = catIdx;
+            if (catIdx === ti) {
+              targetMoves++;
+              if (prevDir >= 0 && prevDir !== m.di) targetTurns++;
+              prevDir = m.di;
+            } else {
+              blockerMoves++;
+              distinct[catIdx] = 1;
+            }
+            var d = DIR_LIST[m.di];
+            var ex = m.to % n, ey = (m.to / n) | 0, bx = ex + d.dx, by = ey + d.dy;
+            if (bx < 0 || bx >= n || by < 0 || by >= n) {
+              m.stopKind = "edge"; m.stopCat = -1;
+            } else {
+              var ci = pos.indexOf(by * n + bx);
+              m.stopKind = (ci >= 0 && ci !== catIdx) ? "cat" : "wall";
+              m.stopCat = ci;
+            }
+            if (step === res.path.length - 1) {
+              backstopKind = m.stopKind;
+              if (m.stopKind === "cat") backstopCat = m.stopCat;
+            }
+            pos[catIdx] = m.to;
+          });
+          var backstopMoved = false, backstopChain = false;
+          if (backstopCat >= 0) {
+            var mv = res.path.filter(function (m) { return m.catIdx === backstopCat; });
+            backstopMoved = mv.length > 0;
+            if (mv.length) backstopChain = mv[mv.length - 1].stopKind === "cat";
+          }
+          return {
+            blockerMoves: blockerMoves,
+            targetMoves: targetMoves,
+            targetTurns: targetTurns,
+            distinctBlockers: Object.keys(distinct).length,
+            backstopKind: backstopKind,
+            backstopMoved: backstopMoved,
+            backstopChain: backstopChain
+          };
+        }
+
+        function adjacentWalls(n, vW, hW, pos) {
+          var x = pos % n, y = (pos / n) | 0, c = 0;
+          if (x === n - 1 || vW.has(y * n + x)) c++;
+          if (x === 0 || vW.has(y * n + x - 1)) c++;
+          if (y === n - 1 || hW.has(y * n + x)) c++;
+          if (y === 0 || hW.has((y - 1) * n + x)) c++;
+          return c;
+        }
+
+        function randomBoard(cfg) {
+          var n = cfg.n, vW = new Set(), hW = new Set(), corners = [], tries = 0, i;
+          while (corners.length < cfg.corners && tries++ < 500) {
+            var x = 1 + Math.floor(Math.random() * (n - 2));
+            var y = 1 + Math.floor(Math.random() * (n - 2));
+            var close = false;
+            for (i = 0; i < corners.length; i++) {
+              if (Math.abs(corners[i].x - x) + Math.abs(corners[i].y - y) < 2) { close = true; break; }
+            }
+            if (close) continue;
+            var dx = Math.random() < 0.5 ? -1 : 1;
+            var dy = Math.random() < 0.5 ? -1 : 1;
+            var vk = dx === 1 ? y * n + x : y * n + x - 1;
+            var hk = dy === 1 ? y * n + x : (y - 1) * n + x;
+            if (vW.has(vk) || hW.has(hk)) continue;
+            vW.add(vk); hW.add(hk);
+            corners.push({ x: x, y: y });
+          }
+          for (i = 0; i < cfg.extra; i++) {
+            if (Math.random() < 0.5) vW.add(Math.floor(Math.random() * n) * n + Math.floor(Math.random() * (n - 1)));
+            else hW.add(Math.floor(Math.random() * (n - 1)) * n + Math.floor(Math.random() * n));
+          }
+          // Target cell exposure is the core difficulty lever:
+          // "half" = one wall side to lean on, "open" = no wall on any side,
+          // so only another cat placed behind it can stop the target cat.
+          var cand = [];
+          for (var pos = 0; pos < n * n; pos++) {
+            var px = pos % n, py = (pos / n) | 0;
+            if (px === 0 || px === n - 1 || py === 0 || py === n - 1) continue;
+            var aw = adjacentWalls(n, vW, hW, pos);
+            if (cfg.targetType === "open" && aw === 0) cand.push(pos);
+            else if (cfg.targetType === "half" && aw === 1) cand.push(pos);
+          }
+          if (!cand.length) return null;
+          var target = cand[Math.floor(Math.random() * cand.length)];
+          var cells = [];
+          for (var c = 0; c < n * n; c++) if (c !== target) cells.push(c);
+          for (var s = cells.length - 1; s > 0; s--) {
+            var r = Math.floor(Math.random() * (s + 1));
+            var tmp = cells[s]; cells[s] = cells[r]; cells[r] = tmp;
+          }
+          var board = {
+            n: n, vW: vW, hW: hW, target: target,
+            initial: cells.slice(0, cfg.cats),
+            targetIdx: Math.floor(Math.random() * cfg.cats),
+            catCount: cfg.cats,
+            optimal: null
+          };
+          board.rays = buildRays(n, vW, hW);
+          return board;
+        }
+
+        function trivialBoard(board) {
+          var tp = board.initial[board.targetIdx];
+          for (var di = 0; di < 4; di++) {
+            if (slideEnd(board.rays, tp, di, board.initial, board.targetIdx) === board.target) return true;
+          }
+          return false;
+        }
+
+        function boardScore(m) {
+          return (m.backstopKind === "cat" ? 4 : 0) + (m.backstopMoved ? 3 : 0) +
+                 (m.backstopChain ? 2 : 0) + m.distinctBlockers * 2 +
+                 m.blockerMoves + m.targetMoves + m.targetTurns;
+        }
+
+        // Only boards proven solvable (with an exact optimum, kept hidden)
+        // are ever returned. Within the time budget we look for a board whose
+        // structure matches the difficulty; otherwise the most structurally
+        // demanding solvable board found so far is used.
+        function generateBoard(difficulty, budgetOverride) {
+          var cfg = DIFFICULTY[difficulty];
+          var deadline = Date.now() + (budgetOverride ? Math.min(cfg.budget, budgetOverride) : cfg.budget);
+          var best = null, bestScore = -1;
+          while (Date.now() < deadline) {
+            var board = randomBoard(cfg);
+            if (!board || trivialBoard(board)) continue;
+            var res = solve(board, board.initial, cfg.limit);
+            if (res.status !== "solved") continue;
+            var m = solutionMetrics(board, res);
+            board.optimal = res.depth;
+            if (cfg.req(m)) return board;
+            var sc = boardScore(m);
+            if (sc > bestScore) { bestScore = sc; best = board; }
+          }
+          if (best) return best;
+          while (true) {
+            var b2 = randomBoard(cfg);
+            if (!b2 || trivialBoard(b2)) continue;
+            var r2 = solve(b2, b2.initial, cfg.limit);
+            if (r2.status === "solved") { b2.optimal = r2.depth; return b2; }
+          }
+        }
+
+        /* ---------- board code, history, sharing ---------- */
+        var DIFF_KEYS = ["easy", "normal", "hard"];
+        var HISTORY_KEY = "miggeureom-history-v1";
+        var historyOverlay = document.getElementById("historyOverlay");
+        var historyList = document.getElementById("historyList");
+        var codeForm = document.getElementById("codeForm");
+        var codeInput = document.getElementById("codeInput");
+        var codeMsg = document.getElementById("codeMsg");
+        var statusTimer = null;
+
+        function loadHistory() {
+          try {
+            var raw = window.localStorage.getItem(HISTORY_KEY);
+            var parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed.filter(function (e) {
+              return e && typeof e.code === "string";
+            }) : [];
+          } catch (e) { return []; }
+        }
+        var historyEntries = loadHistory();
+        function saveHistory() {
+          try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(historyEntries)); }
+          catch (e) { /* storage unavailable: keep the in-memory list */ }
+        }
+        function findEntry(code) {
+          for (var i = 0; i < historyEntries.length; i++) {
+            if (historyEntries[i].code === code) return historyEntries[i];
+          }
+          return null;
+        }
+
+        // A board code carries the whole board (walls, cats, target) but not
+        // the hidden optimum; the receiving side re-solves it for down/정답.
+        // MP2 bit-packs the board (wall bitmaps instead of JSON lists) so the
+        // code stays short enough to ride inside the share link itself (see
+        // shareUrl). MP1 codes from older shares and saved history still
+        // decode below.
+        function encodeBoard(board, difficulty) {
+          var n = board.n, bits = [], k;
+          function push(v, len) {
+            for (var i = len - 1; i >= 0; i--) bits.push((v >> i) & 1);
+          }
+          push(Math.max(0, DIFF_KEYS.indexOf(difficulty)), 2);
+          push(n - 8, 2);
+          push(board.initial.length - 4, 1);
+          push(board.targetIdx, 3);
+          push(board.target, 7);
+          board.initial.forEach(function (pos) { push(pos, 7); });
+          for (k = 0; k < n * n; k++) {
+            if (k % n !== n - 1) push(board.vW.has(k) ? 1 : 0, 1);
+          }
+          for (k = 0; k < (n - 1) * n; k++) push(board.hW.has(k) ? 1 : 0, 1);
+          var bytes = [];
+          for (var b = 0; b < bits.length; b += 8) {
+            var byte = 0;
+            for (var j = 0; j < 8; j++) byte = (byte << 1) | (bits[b + j] || 0);
+            bytes.push(byte);
+          }
+          return "MP2-" + btoa(String.fromCharCode.apply(null, bytes))
+            .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+        function extractCode(text) {
+          if (!text) return null;
+          var m = String(text).match(/MP[12]-[A-Za-z0-9_-]+/);
+          return m ? m[0] : null;
+        }
+        function isIntIn(v, lo, hi) {
+          return typeof v === "number" && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi;
+        }
+        function buildDecoded(n, diffIdx, target, targetIdx, vW, hW, initial, verify) {
+          if (!isIntIn(n, 8, 10) || !isIntIn(diffIdx, 0, 2)) return null;
+          if (!isIntIn(target, 0, n * n - 1)) return null;
+          if (!Array.isArray(initial) || initial.length < 4 || initial.length > 5) return null;
+          if (!isIntIn(targetIdx, 0, initial.length - 1)) return null;
+          if (!Array.isArray(vW) || !Array.isArray(hW)) return null;
+          var seenPos = {}, i, k;
+          for (i = 0; i < initial.length; i++) {
+            if (!isIntIn(initial[i], 0, n * n - 1) || seenPos[initial[i]]) return null;
+            // A shared snapshot can have a helper cat sitting on the
+            // churu cell; only the goal cat starting there is invalid
+            // (that board is already won, so it is never shared).
+            if (i === targetIdx && initial[i] === target) return null;
+            seenPos[initial[i]] = 1;
+          }
+          var vSet = new Set(), hSet = new Set();
+          for (i = 0; i < vW.length; i++) {
+            k = vW[i];
+            if (!isIntIn(k, 0, n * n - 1) || k % n === n - 1) return null;
+            vSet.add(k);
+          }
+          for (i = 0; i < hW.length; i++) {
+            k = hW[i];
+            if (!isIntIn(k, 0, (n - 1) * n - 1)) return null;
+            hSet.add(k);
+          }
+          var board = {
+            n: n, vW: vSet, hW: hSet, target: target,
+            initial: initial.slice(), targetIdx: targetIdx,
+            catCount: initial.length, optimal: null,
+            difficulty: DIFF_KEYS[diffIdx]
+          };
+          board.rays = buildRays(n, vSet, hSet);
+          if (verify) {
+            // A snapshot shared mid-game may be a position the sender
+            // slid into a dead end. It still opens exactly as shared;
+            // optimal just stays unknown and the hint says so.
+            var res = solve(board, board.initial, 220000);
+            if (res.status === "solved") board.optimal = res.depth;
+          }
+          return { board: board, difficulty: board.difficulty };
+        }
+        function decodeBoard(code, verify) {
+          try {
+            var body = code.slice(4).replace(/-/g, "+").replace(/_/g, "/");
+            while (body.length % 4) body += "=";
+            var raw = atob(body);
+            if (code.indexOf("MP1-") === 0) {
+              var arr = JSON.parse(raw);
+              if (!Array.isArray(arr) || arr.length !== 8 || arr[0] !== 1) return null;
+              return buildDecoded(arr[1], arr[2], arr[3], arr[4],
+                arr[5], arr[6], arr[7], verify);
+            }
+            if (code.indexOf("MP2-") !== 0) return null;
+            var bits = [], i, j;
+            for (i = 0; i < raw.length; i++) {
+              for (j = 7; j >= 0; j--) bits.push((raw.charCodeAt(i) >> j) & 1);
+            }
+            var at = 0;
+            function read(len) {
+              if (at + len > bits.length) throw new Error("short code");
+              var v = 0;
+              for (var t = 0; t < len; t++) v = (v << 1) | bits[at++];
+              return v;
+            }
+            var diffIdx = read(2), n = 8 + read(2), catCount = 4 + read(1);
+            var targetIdx = read(3), target = read(7), initial = [], k;
+            for (i = 0; i < catCount; i++) initial.push(read(7));
+            var vW = [], hW = [];
+            for (k = 0; k < n * n; k++) {
+              if (k % n !== n - 1 && read(1)) vW.push(k);
+            }
+            for (k = 0; k < (n - 1) * n; k++) {
+              if (read(1)) hW.push(k);
+            }
+            return buildDecoded(n, diffIdx, target, targetIdx,
+              vW, hW, initial, verify);
+          } catch (e) { return null; }
+        }
+
+        function ensureCurrentEntry() {
+          if (!state.board || !state.currentCode) return null;
+          var now = Date.now();
+          var entry = findEntry(state.currentCode);
+          if (!entry) {
+            entry = {
+              code: state.currentCode,
+              difficulty: state.difficulty,
+              source: state.currentSource,
+              best: null, plays: 0, wins: 0,
+              createdAt: now, lastPlayedAt: now,
+              catName: CATS[state.board.targetIdx].name
+            };
+            historyEntries.unshift(entry);
+          } else {
+            entry.difficulty = state.difficulty;
+            entry.catName = CATS[state.board.targetIdx].name;
+            if (state.currentSource === "shared") entry.source = "shared";
+          }
+          if (!state.entryCounted) {
+            entry.plays += 1;
+            entry.lastPlayedAt = now;
+            state.entryCounted = true;
+          }
+          historyEntries.sort(function (a, b) { return b.lastPlayedAt - a.lastPlayedAt; });
+          if (historyEntries.length > 50) historyEntries.length = 50;
+          saveHistory();
+          state.currentBest = entry.best;
+          if (historyOverlay.classList.contains("show")) renderHistory();
+          return entry;
+        }
+
+        function thumbSVG(board) {
+          var n = board.n, size = n * 10, parts = [];
+          var cat = CATS[board.targetIdx];
+          var tx = (board.target % n) * 10, ty = ((board.target / n) | 0) * 10;
+          parts.push(targetSVG(cat).replace("<svg ",
+            '<svg x="' + (tx + 0.15) + '" y="' + (ty + 0.15) + '" width="9.7" height="9.7" '));
+          board.vW.forEach(function (k) {
+            var x = (k % n + 1) * 10, y = ((k / n) | 0) * 10;
+            parts.push('<line x1="' + x + '" y1="' + (y + 0.3) + '" x2="' + x + '" y2="' + (y + 9.7) + '" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>');
+          });
+          board.hW.forEach(function (k) {
+            var x = (k % n) * 10, y = (((k / n) | 0) + 1) * 10;
+            parts.push('<line x1="' + (x + 0.3) + '" y1="' + y + '" x2="' + (x + 9.7) + '" y2="' + y + '" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>');
+          });
+          board.initial.forEach(function (pos, i) {
+            var c = CATS[i];
+            var cx = (pos % n) * 10 + 5, cy = ((pos / n) | 0) * 10 + 5;
+            if (i === board.targetIdx) {
+              // Same goal cat as the board — round face, yellow star
+              // badge — scaled to 92% of the 10-unit thumbnail cell.
+              parts.push(goalCatSVG(c).replace("<svg ",
+                '<svg x="' + (cx - 4.6) + '" y="' + (cy - 4.6) + '" width="9.2" height="9.2" '));
+            } else {
+              parts.push(catSVG(c).replace("<svg ",
+                '<svg x="' + (cx - 4.4) + '" y="' + (cy - 4.4) + '" width="8.8" height="8.8" '));
+            }
+          });
+          return '<svg viewBox="0 0 ' + size + " " + size + '" aria-hidden="true">' + parts.join("") + "</svg>";
+        }
+
+        function renderHistory() {
+          historyList.innerHTML = "";
+          var entries = historyEntries.slice().sort(function (a, b) {
+            return b.lastPlayedAt - a.lastPlayedAt;
+          });
+          // Group by difficulty (쉬움 / 보통 / 어려움). Shared boards land in
+          // the section their code declares; empty sections are hidden.
+          var groups = { easy: [], normal: [], hard: [] };
+          var shown = 0;
+          entries.forEach(function (entry) {
+            var decoded = decodeBoard(entry.code, false);
+            if (!decoded) return;
+            var diff = groups[decoded.difficulty] ? decoded.difficulty
+              : (groups[entry.difficulty] ? entry.difficulty : "normal");
+            groups[diff].push({ entry: entry, board: decoded.board });
+            shown++;
+          });
+          if (!shown) {
+            var empty = document.createElement("div");
+            empty.className = "history-empty";
+            empty.textContent = "아직 지난 판이 없어요. 한 번 움직이면 여기에 저장돼요.";
+            historyList.appendChild(empty);
+            return;
+          }
+          DIFF_KEYS.forEach(function (diff) {
+            var items = groups[diff];
+            if (!items.length) return;
+            var section = document.createElement("section");
+            section.className = "history-section";
+            section.setAttribute("aria-label", DIFFICULTY[diff].label + " 지난 판");
+            var head = document.createElement("div");
+            head.className = "history-section-head";
+            head.innerHTML = "<h3>" + DIFFICULTY[diff].label + "</h3>" +
+              '<span class="history-section-count">' + items.length + "개</span>";
+            section.appendChild(head);
+            var grid = document.createElement("div");
+            grid.className = "history-grid";
+            items.forEach(function (item) {
+              var entry = item.entry, board = item.board;
+              var isCurrent = entry.code === state.currentCode;
+              var wrap = document.createElement("div");
+              wrap.className = "history-entry" + (isCurrent ? " current" : "");
+
+              var thumb = document.createElement("button");
+              thumb.type = "button";
+              thumb.className = "history-thumb";
+              thumb.style.setProperty("--n", String(board.n));
+              thumb.setAttribute("aria-label",
+                DIFFICULTY[diff].label + " " +
+                (entry.catName || "") + " 고양이 판 다시 도전" +
+                (entry.best ? ", 내 최고 기록 " + entry.best + "번" : ", 아직 성공 전"));
+              var badges = "";
+              if (entry.source === "shared") badges += '<span class="badge shared">공유</span>';
+              if (isCurrent) badges += '<span class="badge current">지금 판</span>';
+              thumb.innerHTML = thumbSVG(board) +
+                (badges ? '<span class="thumb-badges">' + badges + "</span>" : "");
+              thumb.addEventListener("click", function () {
+                loadCode(entry.code, entry.source === "shared" ? "shared" : "mine", { fromSheet: true });
+              });
+              wrap.appendChild(thumb);
+
+              var caption = document.createElement("div");
+              caption.className = "history-caption";
+              caption.innerHTML =
+                (entry.best ? "최고 <b>" + entry.best + "번</b>" : "아직 성공 전");
+              wrap.appendChild(caption);
+
+              var actions = document.createElement("div");
+              actions.className = "history-actions";
+              var copyBtn = document.createElement("button");
+              copyBtn.type = "button";
+              copyBtn.textContent = "링크 복사";
+              copyBtn.addEventListener("click", function () { shareLink(entry.code, copyBtn); });
+              actions.appendChild(copyBtn);
+              if (!isCurrent) {
+                var delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.textContent = "삭제";
+                delBtn.setAttribute("aria-label", "이 판 삭제");
+                delBtn.addEventListener("click", function () {
+                  historyEntries = historyEntries.filter(function (e) { return e.code !== entry.code; });
+                  saveHistory();
+                  renderHistory();
+                });
+                actions.appendChild(delBtn);
+              }
+              wrap.appendChild(actions);
+              grid.appendChild(wrap);
+            });
+            section.appendChild(grid);
+            historyList.appendChild(section);
+          });
+        }
+
+        function openHistory() {
+          codeMsg.textContent = "";
+          codeMsg.classList.remove("error");
+          renderHistory();
+          historyOverlay.classList.add("show");
+          document.getElementById("historyCloseBtn").focus();
+        }
+        function closeHistory() { historyOverlay.classList.remove("show"); }
+
+        function setHashCode(code) {
+          try { window.history.replaceState(null, "", "#b=" + code); } catch (e) {}
+        }
+        function clearHashCode() {
+          try {
+            var params = new URLSearchParams(window.location.search);
+            if (!params.has("b") && window.location.hash.indexOf("b=") < 0) return;
+            params.delete("b");
+            var qs = params.toString();
+            window.history.replaceState(null, "",
+              window.location.pathname + (qs ? "?" + qs : ""));
+          } catch (e) {}
+        }
+        function syncDifficultyUI() {
+          document.querySelectorAll("[data-difficulty]").forEach(function (b) {
+            b.classList.toggle("active", b.dataset.difficulty === state.difficulty);
+          });
+        }
+        function copyText(text, done) {
+          function fallback() {
+            try {
+              var ta = document.createElement("textarea");
+              ta.value = text;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              var ok = document.execCommand("copy");
+              ta.remove();
+              done(ok);
+            } catch (e) { done(false); }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+          } else fallback();
+        }
+        var PUBLIC_URL = "https://hayden-8426.github.io/cat-slide-puzzle/";
+        var shareOverlay = document.getElementById("shareOverlay");
+        var shareInput = document.getElementById("shareInput");
+        var shareMsg = document.getElementById("shareMsg");
+        var shareSheetCode = null;
+        // The game is also hosted on GitHub Pages, which serves this
+        // page as-is and keeps the query and hash intact, so the board
+        // code rides in the link as ?b=CODE#b=CODE and tapping the link
+        // opens that exact board (read back on load below). Both forms
+        // are included so the code survives whichever part a messenger
+        // or browser preserves.
+        function shareUrl(code) {
+          return PUBLIC_URL + "?b=" + code + "#b=" + code;
+        }
+        // Only shown when the clipboard itself is blocked, so the link
+        // can still be copied by hand. Normal sharing is one tap.
+        function openShareSheet(code) {
+          shareSheetCode = code;
+          shareInput.value = shareUrl(code);
+          shareMsg.textContent = "";
+          shareMsg.classList.remove("error");
+          shareOverlay.classList.add("show");
+          shareInput.focus();
+          shareInput.select();
+        }
+        function closeShareSheet() { shareOverlay.classList.remove("show"); }
+        function shareLink(code, btn) {
+          if (code === state.currentCode) setHashCode(code);
+          closeHistory();
+          copyText(shareUrl(code), function (ok) {
+            if (!ok) { openShareSheet(code); return; }
+            setStatus("링크 복사했어요. 누르면 이 판이 열려요.", 3200);
+            if (btn && !btn.dataset.copying) {
+              var label = btn.innerHTML;
+              btn.dataset.copying = "1";
+              btn.textContent = "복사했어요!";
+              setTimeout(function () {
+                btn.innerHTML = label;
+                delete btn.dataset.copying;
+              }, 1800);
+            }
+          });
+        }
+        // Sharing the board on screen means the cats where they are
+        // now, not where the board started — encode the current
+        // positions as the shared board's start. A won board shares
+        // its starting position instead, so it can be played again.
+        function currentShareCode() {
+          if (!state.board) return state.currentCode;
+          if (state.won ||
+              state.positions[state.board.targetIdx] === state.board.target) {
+            return state.currentCode;
+          }
+          return encodeBoard({
+            n: state.board.n,
+            vW: state.board.vW,
+            hW: state.board.hW,
+            target: state.board.target,
+            targetIdx: state.board.targetIdx,
+            initial: state.positions.slice()
+          }, state.difficulty);
+        }
+        function loadCode(raw, source, opts) {
+          if (timerRun && !timerRun.finished) return false;
+          opts = opts || {};
+          var code = extractCode(raw);
+          var decoded = code ? decodeBoard(code, true) : null;
+          if (!decoded) {
+            if (opts.fromSheet) {
+              codeMsg.textContent = "판 코드를 찾지 못했어요. 받은 링크 전체를 붙여넣어 주세요.";
+              codeMsg.classList.add("error");
+            } else {
+              setStatus("공유받은 판을 읽지 못했어요.", 3200);
+            }
+            return false;
+          }
+          state.difficulty = decoded.difficulty;
+          syncDifficultyUI();
+          if (!opts.initial) state.boardNo += 1;
+          setupBoard(decoded.board, { source: source, code: code });
+          ensureCurrentEntry();
+          setHashCode(code);
+          closeHistory();
+          return true;
+        }
+
+        /* ---------- rendering ---------- */
+        function cellLeft(pos, n) { return ((pos % n) * 100 / n) + "%"; }
+        function cellTop(pos, n) { return (((pos / n) | 0) * 100 / n) + "%"; }
+
+        function renderWalls(board) {
+          wallLayer.innerHTML = "";
+          // Thickness comes from --wall-w (cell-proportional, set in
+          // CSS); walls overhang by half their width on each end so
+          // corners meet cleanly at any thickness.
+          var n = board.n, pct = 100 / n;
+          board.vW.forEach(function (k) {
+            var x = k % n, y = (k / n) | 0;
+            var el = document.createElement("div");
+            el.className = "wall";
+            el.style.left = "calc(" + ((x + 1) * pct) + "% - var(--wall-w) / 2)";
+            el.style.top = "calc(" + (y * pct) + "% - var(--wall-w) / 2)";
+            el.style.width = "var(--wall-w)";
+            el.style.height = "calc(" + pct + "% + var(--wall-w))";
+            wallLayer.appendChild(el);
+          });
+          board.hW.forEach(function (k) {
+            var x = k % n, y = (k / n) | 0;
+            var el = document.createElement("div");
+            el.className = "wall";
+            el.style.top = "calc(" + ((y + 1) * pct) + "% - var(--wall-w) / 2)";
+            el.style.left = "calc(" + (x * pct) + "% - var(--wall-w) / 2)";
+            el.style.height = "var(--wall-w)";
+            el.style.width = "calc(" + pct + "% + var(--wall-w))";
+            wallLayer.appendChild(el);
+          });
+        }
+
+        function renderPieces(animate) {
+          state.positions.forEach(function (pos, i) {
+            var el = pieceEls[i];
+            if (!el) return;
+            if (!animate) el.style.transition = "none";
+            el.style.transform = "translate(" + ((pos % state.board.n) * 100) + "%, " + (((pos / state.board.n) | 0) * 100) + "%)";
+            el.classList.toggle("selected", i === state.selected && !state.won);
+            el.setAttribute("aria-pressed", i === state.selected ? "true" : "false");
+            if (!animate) {
+              void el.offsetWidth;
+              el.style.transition = "";
+            }
+          });
+          var cat = CATS[state.selected];
+          selectedCatEl.innerHTML = state.board && state.selected === state.board.targetIdx
+            ? goalCatSVG(cat) : catSVG(cat);
+          renderPreview();
+        }
+
+        // Easy-only landing preview for the selected cat: one faint
+        // ring per direction that actually moves it. state.difficulty
+        // carries the timer run's difficulty too, so a timer run only
+        // previews on easy. Hidden while sliding and after a win.
+        function renderPreview() {
+          previewLayer.innerHTML = "";
+          if (!state.board || state.won || state.animating) return;
+          if (state.difficulty !== "easy") return;
+          var i = state.selected;
+          for (var di = 0; di < 4; di++) {
+            var end = slidePath(state.board, state.positions[i], di,
+              state.positions, i).end;
+            if (end === state.positions[i]) continue;
+            var mark = document.createElement("div");
+            mark.className = "preview-land" +
+              (i === state.board.targetIdx && end === state.board.target
+                ? " on-target" : "");
+            mark.style.left = cellLeft(end, state.board.n);
+            mark.style.top = cellTop(end, state.board.n);
+            mark.style.setProperty("--ring-color", CATS[i].dark);
+            mark.innerHTML = '<span class="ring"></span>';
+            previewLayer.appendChild(mark);
+          }
+        }
+
+        function updateHintBadge() {
+          hintCountEl.textContent = String(state.hints);
+          hintChip.classList.toggle("show", state.hints > 0);
+          if (typeof hintBtn !== "undefined" && hintBtn) {
+            var badge = hintBtn.querySelector(".count-badge");
+            if (state.hints > 0) {
+              if (!badge) {
+                badge = document.createElement("span");
+                badge.className = "count-badge";
+                hintBtn.appendChild(badge);
+              }
+              badge.textContent = String(state.hints);
+              hintBtn.setAttribute("aria-label", "힌트 (지금까지 " + state.hints + "번 사용)");
+            } else if (badge) {
+              badge.remove();
+              hintBtn.removeAttribute("aria-label");
+            }
+          }
+        }
+
+        function buildPieces() {
+          pieceLayer.innerHTML = "";
+          pieceEls = CATS.slice(0, state.board.catCount).map(function (cat, i) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "piece" + (i === state.board.targetIdx ? " goal" : "");
+            btn.setAttribute("aria-label", cat.name + " 고양이 선택");
+            btn.dataset.index = String(i);
+            btn.innerHTML = i === state.board.targetIdx
+              ? '<span class="token">' + goalCatSVG(cat) + "</span>"
+              : '<span class="token">' + catSVG(cat) + "</span>";
+            btn.addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              selectPiece(i);
+            });
+            pieceLayer.appendChild(btn);
+            return btn;
+          });
+        }
+
+        function setStatus(html, ms, atTop) {
+          if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+          statusEl.classList.toggle("at-top", !!atTop);
+          if (!html) {
+            statusEl.classList.remove("show");
+            statusEl.innerHTML = "";
+            return;
+          }
+          statusEl.innerHTML = html;
+          statusEl.classList.add("show");
+          statusTimer = setTimeout(function () {
+            statusEl.classList.remove("show");
+          }, ms || 2600);
+        }
+
+        function updateHud() {
+          moveCountEl.textContent = String(state.moves);
+          undoBtn.disabled = state.history.length === 0 || state.animating;
+          if (timerRun) {
+            document.getElementById("hudMoves").textContent = String(state.moves);
+            document.getElementById("hudSolved").textContent = String(timerRun.solved);
+            document.getElementById("hudScore").textContent = String(timerRun.score);
+          }
+        }
+
+        function clearHint() {
+          hintLayer.innerHTML = "";
+        }
+        // The shown hint belongs to one position: any move (or undo,
+        // or a fresh board) forgets it, so the next hint press is a
+        // new hint for the new position.
+        function forgetHint() {
+          state.hintKey = null;
+        }
+
+        function setupBoard(board, opts) {
+          opts = opts || {};
+          board.difficulty = board.difficulty || state.difficulty;
+          state.currentCode = opts.code || encodeBoard(board, state.difficulty);
+          state.currentSource = opts.source || "mine";
+          var existing = findEntry(state.currentCode);
+          state.currentBest = existing ? existing.best : null;
+          if (existing && existing.source === "shared") state.currentSource = "shared";
+          state.entryCounted = false;
+          state.board = board;
+          state.positions = board.initial.slice();
+          state.selected = board.targetIdx;
+          state.moves = 0;
+          state.hints = 0;
+          state.history = [];
+          state.won = false;
+          state.animating = false;
+          state.answerShown = false;
+          renderAnswerBtn();
+          clearHint();
+          forgetHint();
+          trailLayer.innerHTML = "";
+          fxLayer.innerHTML = "";
+          winOverlay.classList.remove("show");
+
+          var cat = CATS[board.targetIdx];
+          missionCat.innerHTML = goalCatSVG(cat);
+          missionTarget.innerHTML = targetSVG(cat);
+          missionEl.setAttribute("aria-label",
+            "이번 판 목표: " + cat.name + " 고양이를 츄르까지");
+          targetCellEl.classList.remove("won");
+          updateHintBadge();
+
+          boardEl.style.setProperty("--n", String(board.n));
+          targetCellEl.style.left = cellLeft(board.target, board.n);
+          targetCellEl.style.top = cellTop(board.target, board.n);
+          targetCellEl.innerHTML = targetSVG(cat);
+
+          renderWalls(board);
+          buildPieces();
+          renderPieces(false);
+          if (opts.timer) {
+            setStatus("");
+          } else if (state.currentSource === "shared") {
+            setStatus("공유받은 판이에요." +
+              (state.currentBest ? " 내 최고 기록 " + state.currentBest + "번" : ""), 3600);
+          } else if (state.currentBest) {
+            setStatus("내 최고 기록 " + state.currentBest + "번", 2600);
+          } else {
+            setStatus("");
+          }
+          updateHud();
+        }
+
+        function newBoard() {
+          if (timerRun) { skipTimerBoard(); return; }
+          document.getElementById("loadingText").textContent = "새 판 만드는 중…";
+          loadingOverlay.classList.add("show");
+          setTimeout(function () {
+            var board = generateBoard(state.difficulty);
+            state.boardNo += 1;
+            setupBoard(board);
+            clearHashCode();
+            loadingOverlay.classList.remove("show");
+          }, 40);
+        }
+
+        function resetBoard() {
+          if (timerRun) { skipTimerBoard(); return; }
+          if (!state.board) return;
+          state.positions = state.board.initial.slice();
+          state.selected = state.board.targetIdx;
+          state.moves = 0;
+          state.hints = 0;
+          state.history = [];
+          state.won = false;
+          state.answerShown = false;
+          renderAnswerBtn();
+          clearHint();
+          forgetHint();
+          trailLayer.innerHTML = "";
+          fxLayer.innerHTML = "";
+          targetCellEl.classList.remove("won");
+          pieceEls.forEach(function (el) { el.classList.remove("celebrate", "landed"); });
+          updateHintBadge();
+          winOverlay.classList.remove("show");
+          state.entryCounted = false;
+          var entry = findEntry(state.currentCode);
+          state.currentBest = entry ? entry.best : null;
+          renderPieces(false);
+          setStatus("");
+          updateHud();
+        }
+
+        /* ---------- gameplay ---------- */
+        function selectPiece(i) {
+          if (state.won) return;
+          state.selected = i;
+          renderPieces(true);
+        }
+
+        function spawnTrail(path, color) {
+          path.forEach(function (pos, idx) {
+            var dot = document.createElement("div");
+            dot.className = "trail-dot";
+            dot.style.left = cellLeft(pos, state.board.n);
+            dot.style.top = cellTop(pos, state.board.n);
+            dot.style.setProperty("--trail-color", color);
+            dot.style.animationDelay = (idx * 18) + "ms";
+            trailLayer.appendChild(dot);
+            setTimeout(function () { dot.remove(); }, 800 + idx * 18);
+          });
+        }
+
+        function move(dirKey) {
+          if (!state.board || state.won || state.animating) return;
+          var i = state.selected;
+          var res = slidePath(state.board, state.positions[i],
+            DIR_KEYS.indexOf(dirKey), state.positions, i);
+          if (res.end === state.positions[i]) {
+            var el = pieceEls[i];
+            el.classList.remove("bump");
+            void el.offsetWidth;
+            el.classList.add("bump");
+            buzz(15);
+            setStatus("그쪽은 막혀 있어요.");
+            return;
+          }
+          state.history.push(state.positions.slice());
+          state.positions[i] = res.end;
+          state.moves += 1;
+          if (!timerRun) ensureCurrentEntry();
+          clearHint();
+          forgetHint();
+          state.animating = true;
+          spawnTrail(res.path, CATS[i].dark);
+          var distance = res.path.length;
+          var duration = Math.round(Math.min(400, 140 + Math.sqrt(distance) * 95));
+          pieceEls[i].style.transitionDuration = duration + "ms";
+          pieceEls[i].style.setProperty("--lean",
+            dirKey === "right" ? "7deg" : dirKey === "left" ? "-7deg" : "0deg");
+          renderPieces(true);
+          playSlide();
+          updateHud();
+          setTimeout(function () {
+            pieceEls[i].style.transitionDuration = "";
+            pieceEls[i].style.removeProperty("--lean");
+            state.animating = false;
+            renderPreview();
+            buzz(12);
+            if (!(i === state.board.targetIdx && res.end === state.board.target)) {
+              pieceEls[i].classList.remove("landed");
+              void pieceEls[i].offsetWidth;
+              pieceEls[i].classList.add("landed");
+              setTimeout(function () { pieceEls[i].classList.remove("landed"); }, 320);
+            }
+            if (i === state.board.targetIdx && res.end === state.board.target) {
+              onWin();
+            } else {
+              updateHud();
+            }
+          }, duration);
+        }
+
+        function onWin() {
+          state.won = true;
+          if (timerRun) { onTimerWin(); return; }
+          state.solved += 1;
+          var prevBest = state.currentBest;
+          var entry = ensureCurrentEntry();
+          var newBest = false, firstBest = false;
+          if (entry) {
+            entry.wins += 1;
+            if (entry.best === null || state.moves < entry.best) {
+              firstBest = entry.best === null;
+              newBest = !firstBest;
+              entry.best = state.moves;
+            }
+            saveHistory();
+            state.currentBest = entry.best;
+            if (historyOverlay.classList.contains("show")) renderHistory();
+          }
+          var optimal = state.board.optimal;
+          var diff = optimal === null ? null : state.moves - optimal;
+          if (diff === 0) state.perfect += 1;
+          renderPieces(true);
+          playWin();
+          buzz([40, 60, 40]);
+          celebrateWin();
+          spawnConfetti();
+          var cat = CATS[state.board.targetIdx];
+          if (diff === 0) {
+            winVerdict.textContent = "정답!";
+            winVerdict.className = "verdict perfect";
+          } else if (diff !== null && diff > 0) {
+            winVerdict.textContent = "down \u2193";
+            winVerdict.className = "verdict down";
+          } else {
+            winVerdict.textContent = "";
+            winVerdict.className = "verdict";
+          }
+          var headline = diff === 0 ? "<br>최소 이동으로 성공했어요!" : "";
+          var bestNote = newBest ? "<br>내 최고 기록을 새로 세웠어요!"
+            : firstBest ? "<br>이 판 최고 기록으로 저장했어요."
+            : prevBest ? "<br>내 최고 기록은 " + prevBest + "번이에요." : "";
+          var hintNote = state.hints > 0 ? "<br>힌트 " + state.hints + "번 사용" : "";
+          winText.innerHTML = "<b>" + cat.name + "</b> 고양이가 <b>" + state.moves + "번</b> 만에 츄르에 닿았어요." + headline + bestNote + hintNote;
+          setStatus("");
+          updateHud();
+          setTimeout(function () { winOverlay.classList.add("show"); }, 450);
+        }
+
+        function celebrateWin() {
+          targetCellEl.classList.add("won");
+          var goalEl = pieceEls[state.board.targetIdx];
+          if (goalEl) {
+            goalEl.classList.remove("celebrate");
+            void goalEl.offsetWidth;
+            goalEl.classList.add("celebrate");
+          }
+          spawnStarBurst();
+        }
+
+        function spawnStarBurst() {
+          var n = state.board.n, target = state.board.target;
+          var cx = ((target % n) + 0.5) * 100 / n;
+          var cy = (((target / n) | 0) + 0.5) * 100 / n;
+          var colors = ["#ffc93c", "#f07f2e", "#57a773", "#ffdd6b"];
+          for (var k = 0; k < 10; k++) {
+            var ang = (k / 10) * Math.PI * 2 + 0.3;
+            var dist = 34 + (k % 3) * 9;
+            var bit = document.createElement("div");
+            bit.className = "star-bit";
+            bit.style.left = cx + "%";
+            bit.style.top = cy + "%";
+            bit.style.setProperty("--dx", Math.round(Math.cos(ang) * dist) + "px");
+            bit.style.setProperty("--dy", Math.round(Math.sin(ang) * dist) + "px");
+            bit.style.animationDelay = (k % 4) * 35 + "ms";
+            bit.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+              '<polygon points="' + STAR_POINTS + '" fill="' + colors[k % colors.length] +
+              '" stroke="#e09612" stroke-width="5" stroke-linejoin="round"/></svg>';
+            fxLayer.appendChild(bit);
+            (function (el) { setTimeout(function () { el.remove(); }, 1100); })(bit);
+          }
+        }
+
+        function spawnConfetti() {
+          var colors = ["#f5a83d", "#7d8fa3", "#e56b7f", "#57a773", "#f2d16b"];
+          for (var i = 0; i < 28; i++) {
+            var bit = document.createElement("div");
+            bit.className = "confetti";
+            bit.style.left = (Math.random() * 96) + "%";
+            bit.style.background = colors[i % colors.length];
+            bit.style.animationDuration = (1.4 + Math.random() * 1.1) + "s";
+            bit.style.animationDelay = (Math.random() * 0.35) + "s";
+            fxLayer.appendChild(bit);
+            (function (el) { setTimeout(function () { el.remove(); }, 3200); })(bit);
+          }
+        }
+
+        function undo() {
+          if (timerRun && (state.won || timerRun.finished)) return;
+          if (state.animating || state.history.length === 0) return;
+          state.positions = state.history.pop();
+          state.moves = Math.max(0, state.moves - 1);
+          state.won = false;
+          winOverlay.classList.remove("show");
+          targetCellEl.classList.remove("won");
+          pieceEls.forEach(function (el) { el.classList.remove("celebrate"); });
+          clearHint();
+          forgetHint();
+          renderPieces(true);
+          setStatus("");
+          updateHud();
+        }
+
+        // One press, one move: an arrow badge on the cat that should
+        // move next, pointing the way it should slide. That is the
+        // whole hint — where it stops is still the player's to work
+        // out. Each new position's hint counts once (the timer score
+        // penalty is unchanged); pressing again on the same position
+        // just re-shows the same arrow for free. The arrow stays
+        // until the next move, undo, or board.
+        function showHint() {
+          if (!state.board || state.won || state.animating) return;
+          var key = state.positions.join(",");
+          var alreadyShown = state.hintKey === key && !!hintLayer.firstChild;
+          setStatus("힌트 찾는 중…");
+          setTimeout(function () {
+            var result = solve(state.board, state.positions, 160000);
+            if (result.status === "unsolvable") {
+              setStatus("여기선 못 닿아요. 되돌려 보세요.", 3200);
+              return;
+            }
+            if (result.status !== "solved" || !result.path.length) {
+              setStatus("힌트를 찾지 못했어요.");
+              return;
+            }
+            if (!alreadyShown) {
+              state.hints += 1;
+              updateHintBadge();
+            }
+            state.hintKey = key;
+            var firstMove = result.path[0];
+            var pieceIdx = state.positions.indexOf(firstMove.from);
+            if (pieceIdx >= 0) state.selected = pieceIdx;
+            renderPieces(true);
+            clearHint();
+            var dir = DIR_LIST[firstMove.di];
+            var arrow = document.createElement("div");
+            arrow.className = "hint-arrow";
+            arrow.style.left = cellLeft(firstMove.from, state.board.n);
+            arrow.style.top = cellTop(firstMove.from, state.board.n);
+            arrow.style.setProperty("--hx", (dir.dx * 70) + "%");
+            arrow.style.setProperty("--hy", (dir.dy * 70) + "%");
+            arrow.innerHTML = '<span class="badge">' +
+              '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" style="transform:rotate(' +
+              dir.angle + 'deg)"><path d="M3.5 12h16M13.5 4.5L21 12l-7.5 7.5" ' +
+              'stroke="currentColor" stroke-width="3.6" stroke-linecap="round" ' +
+              'stroke-linejoin="round"/></svg></span>';
+            hintLayer.appendChild(arrow);
+            var cat = CATS[pieceIdx];
+            var hintRow = (firstMove.from / state.board.n) | 0;
+            setStatus("<strong>" + cat.name + "</strong> 고양이를 <strong>" +
+              dir.name + "</strong>", 3800, hintRow >= state.board.n - 2);
+            updateHud();
+          }, 30);
+        }
+
+        /* ---------- answer count ---------- */
+        // 정답 보기 reveals only how many moves the answer takes —
+        // never the moves themselves. The count stays on the button
+        // for the rest of the board; a fresh board hides it again.
+        function renderAnswerBtn() {
+          answerBtn.classList.toggle("revealed",
+            !!(state.answerShown && state.board && state.board.optimal !== null));
+          if (state.answerShown && state.board && state.board.optimal !== null) {
+            answerBtn.innerHTML = ICONS.answer + "정답 " + state.board.optimal + "번";
+            answerBtn.setAttribute("aria-label",
+              "정답은 최소 " + state.board.optimal + "번");
+          } else {
+            answerBtn.innerHTML = ICONS.answer + "정답 보기";
+            answerBtn.setAttribute("aria-label", "정답 횟수 보기");
+          }
+        }
+        function showAnswer() {
+          if (!state.board || timerRun) return;
+          if (state.board.optimal !== null) {
+            state.answerShown = true;
+            renderAnswerBtn();
+            setStatus("정답은 최소 <strong>" + state.board.optimal + "번</strong>이에요.", 3200);
+            return;
+          }
+          setStatus("정답 찾는 중…");
+          setTimeout(function () {
+            var result = solve(state.board, state.board.initial, 220000);
+            if (result.status === "solved") {
+              state.board.optimal = result.depth;
+              state.answerShown = true;
+              renderAnswerBtn();
+              setStatus("정답은 최소 <strong>" + result.depth + "번</strong>이에요.", 3200);
+            } else if (result.status === "unsolvable") {
+              setStatus("이 판은 닿을 수 없어요. 되돌려 보세요.", 3200);
+            } else {
+              setStatus("정답을 찾지 못했어요.");
+            }
+          }, 30);
+        }
+
+        /* ---------- timer mode ---------- */
+        // A run plays through a pre-generated set of boards (timerRun.boards,
+        // each with its board code). Keeping the set as data means the same
+        // set can later be shared for score comparison.
+        var TIMER_BASE = { easy: 100, normal: 200, hard: 300 };
+        var TIMER_EXTRA_PENALTY = 10;
+        var TIMER_BEST_KEY = "miggeureom-timer-best-v1";
+        var timerRun = null;
+        var timerSetup = { minutes: 3, difficulty: "normal" };
+        var timerSetupOverlay = document.getElementById("timerSetupOverlay");
+        var timerResultOverlay = document.getElementById("timerResultOverlay");
+        var hudTimeEl = document.getElementById("hudTime");
+        var hudTimeWrap = document.getElementById("hudTimeWrap");
+        var hudCatEl = document.getElementById("hudCat");
+        var timerHudEl = document.getElementById("timerHud");
+        var hudBarEl = document.getElementById("hudBar");
+
+        function fmtTime(totalSec) {
+          totalSec = Math.max(0, totalSec);
+          var m = Math.floor(totalSec / 60), s = totalSec % 60;
+          return m + ":" + (s < 10 ? "0" : "") + s;
+        }
+        function loadTimerBest() {
+          try {
+            var parsed = JSON.parse(window.localStorage.getItem(TIMER_BEST_KEY) || "{}");
+            return parsed && typeof parsed === "object" ? parsed : {};
+          } catch (e) { return {}; }
+        }
+        function timerBestKey(minutes, difficulty) { return difficulty + "-" + minutes; }
+        function saveTimerBest(minutes, difficulty, score, solved) {
+          var all = loadTimerBest();
+          var key = timerBestKey(minutes, difficulty);
+          var prev = all[key];
+          if (!prev || score > prev.score) {
+            all[key] = { score: score, solved: solved, at: Date.now() };
+            try { window.localStorage.setItem(TIMER_BEST_KEY, JSON.stringify(all)); } catch (e) {}
+            return { best: all[key], isNew: !!prev };
+          }
+          return { best: prev, isNew: false };
+        }
+        function syncModeUI() {
+          document.querySelectorAll("[data-mode]").forEach(function (b) {
+            b.classList.toggle("active", b.dataset.mode === state.mode);
+          });
+        }
+        function renderTimerSetup() {
+          document.querySelectorAll("[data-minutes]").forEach(function (b) {
+            b.classList.toggle("active", Number(b.dataset.minutes) === timerSetup.minutes);
+          });
+          document.querySelectorAll("[data-timer-difficulty]").forEach(function (b) {
+            b.classList.toggle("active", b.dataset.timerDifficulty === timerSetup.difficulty);
+          });
+          var best = loadTimerBest()[timerBestKey(timerSetup.minutes, timerSetup.difficulty)];
+          document.getElementById("timerBestLine").innerHTML = best
+            ? "내 최고 기록 <b>" + best.score + "점</b> · " + best.solved + "문제"
+            : "아직 기록이 없어요.";
+        }
+        function openTimerSetup() {
+          if (timerRun) return;
+          timerSetup.difficulty = state.difficulty;
+          state.mode = "timer";
+          syncModeUI();
+          renderTimerSetup();
+          timerSetupOverlay.classList.add("show");
+          document.getElementById("timerStartBtn").focus();
+        }
+        function closeTimerSetup(toNormal) {
+          timerSetupOverlay.classList.remove("show");
+          if (toNormal) { state.mode = "normal"; syncModeUI(); }
+        }
+        function renderActionButtons() {
+          if (timerRun) {
+            restartBtn.innerHTML = "건너뛰기";
+            restartBtn.classList.add("primary");
+            newBtn.innerHTML = "그만하기";
+            newBtn.classList.remove("primary");
+          } else {
+            restartBtn.innerHTML = ICONS.restart + "다시 시작";
+            restartBtn.classList.remove("primary");
+            newBtn.innerHTML = ICONS.shuffle + "새 판";
+            newBtn.classList.add("primary");
+          }
+        }
+        function makeTimerBoards(difficulty, count) {
+          var boards = [];
+          for (var i = 0; i < count; i++) {
+            var board = generateBoard(difficulty, 300);
+            boards.push({ board: board, code: encodeBoard(board, difficulty) });
+          }
+          return boards;
+        }
+        function startTimerRun() {
+          var startBtn = document.getElementById("timerStartBtn");
+          startBtn.disabled = true;
+          startBtn.textContent = "판 준비 중…";
+          setTimeout(function () {
+            var boards = makeTimerBoards(timerSetup.difficulty, 10);
+            startBtn.disabled = false;
+            startBtn.textContent = "시작";
+            closeTimerSetup(false);
+            timerResultOverlay.classList.remove("show");
+            state.mode = "timer";
+            state.difficulty = timerSetup.difficulty;
+            syncModeUI();
+            syncDifficultyUI();
+            clearHashCode();
+            timerRun = {
+              minutes: timerSetup.minutes,
+              difficulty: timerSetup.difficulty,
+              boards: boards,
+              index: 0,
+              score: 0,
+              solved: 0,
+              skipped: 0,
+              results: [],
+              endAt: Date.now() + timerSetup.minutes * 60000,
+              totalMs: timerSetup.minutes * 60000,
+              interval: null,
+              finished: false,
+              lastTickSec: null
+            };
+            document.body.classList.add("timer-running");
+            renderActionButtons();
+            loadTimerBoard();
+            timerRun.interval = setInterval(tickTimer, 100);
+            tickTimer();
+          }, 60);
+        }
+        function loadTimerBoard() {
+          if (!timerRun || timerRun.finished) return;
+          if (timerRun.index >= timerRun.boards.length) {
+            // Refill the set with the clock paused, so generation time
+            // never eats into the player's remaining time.
+            var pauseStart = Date.now();
+            clearInterval(timerRun.interval);
+            document.getElementById("loadingText").textContent = "다음 판 준비 중…";
+            loadingOverlay.classList.add("show");
+            setTimeout(function () {
+              if (!timerRun || timerRun.finished) { loadingOverlay.classList.remove("show"); return; }
+              timerRun.boards = timerRun.boards.concat(makeTimerBoards(timerRun.difficulty, 6));
+              timerRun.endAt += Date.now() - pauseStart;
+              timerRun.totalMs += Date.now() - pauseStart;
+              loadingOverlay.classList.remove("show");
+              timerRun.interval = setInterval(tickTimer, 100);
+              loadTimerBoard();
+            }, 60);
+            return;
+          }
+          var item = timerRun.boards[timerRun.index];
+          setupBoard(item.board, { timer: true, code: item.code });
+          var cat = CATS[item.board.targetIdx];
+          hudCatEl.innerHTML = '<span class="mini-cat">' + goalCatSVG(cat) + "</span>" +
+            '<span class="hud-arrow"><svg viewBox="0 0 36 24" aria-hidden="true">' +
+            '<path d="M3 9h17V4l13 8-13 8v-5H3z" fill="currentColor"/></svg></span>' +
+            '<span class="mini-target">' + targetSVG(cat) + "</span>";
+          hudCatEl.setAttribute("aria-label", cat.name + " 고양이를 츄르까지");
+          updateHud();
+        }
+        function remainingSec() {
+          return Math.max(0, Math.ceil((timerRun.endAt - Date.now()) / 1000));
+        }
+        function playTick() {
+          var ctx = ensureAudio(); if (!ctx) return;
+          var t = ctx.currentTime;
+          var osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = 880;
+          var gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(0.08, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(t); osc.stop(t + 0.1);
+        }
+        function tickTimer() {
+          if (!timerRun || timerRun.finished) return;
+          var sec = remainingSec();
+          hudTimeEl.textContent = fmtTime(sec);
+          hudTimeWrap.classList.toggle("danger", sec <= 10);
+          hudTimeWrap.classList.toggle("warn", sec > 10 && sec <= 30);
+          timerHudEl.classList.toggle("danger", sec <= 10);
+          timerHudEl.classList.toggle("warn", sec > 10 && sec <= 30);
+          hudBarEl.style.width =
+            Math.max(0, Math.min(100, (timerRun.endAt - Date.now()) / timerRun.totalMs * 100)) + "%";
+          if (sec <= 5 && sec > 0 && timerRun.lastTickSec !== sec) {
+            timerRun.lastTickSec = sec;
+            playTick();
+          }
+          if (sec <= 0) finishTimer(true);
+        }
+        function onTimerWin() {
+          var run = timerRun;
+          if (!run || run.finished) return;
+          var optimal = state.board.optimal;
+          var extra = optimal === null ? 0 : Math.max(0, state.moves - optimal);
+          var score = Math.max(20, TIMER_BASE[run.difficulty] - extra * TIMER_EXTRA_PENALTY);
+          if (state.hints > 0) score = Math.round(score / 2);
+          var verdict = optimal === null ? null : (extra === 0 ? "perfect" : "down");
+          run.results.push({
+            code: state.currentCode,
+            catName: CATS[state.board.targetIdx].name,
+            moves: state.moves,
+            score: score,
+            verdict: verdict,
+            hint: state.hints > 0,
+            skipped: false
+          });
+          run.score += score;
+          run.solved += 1;
+          run.index += 1;
+          renderPieces(true);
+          playWin();
+          buzz([40, 60, 40]);
+          celebrateWin();
+          spawnConfetti();
+          setStatus("<strong>+" + score + "점</strong>" +
+            (verdict === "perfect" ? " · 정답!" : verdict === "down" ? " · down ↓" : ""), 900);
+          updateHud();
+          setTimeout(function () {
+            if (!timerRun || timerRun.finished) return;
+            if (remainingSec() <= 0) { finishTimer(true); return; }
+            loadTimerBoard();
+          }, 750);
+        }
+        function skipTimerBoard() {
+          var run = timerRun;
+          if (!run || run.finished || state.animating || state.won) return;
+          run.results.push({
+            code: state.currentCode,
+            catName: CATS[state.board.targetIdx].name,
+            moves: state.moves,
+            score: 0,
+            verdict: null,
+            hint: state.hints > 0,
+            skipped: true
+          });
+          run.skipped += 1;
+          run.index += 1;
+          setStatus("건너뛰었어요.", 900);
+          updateHud();
+          loadTimerBoard();
+        }
+        function finishTimer(timeUp) {
+          var run = timerRun;
+          if (!run || run.finished) return;
+          run.finished = true;
+          clearInterval(run.interval);
+          state.won = true;
+          hudTimeEl.textContent = fmtTime(timeUp ? 0 : remainingSec());
+          hudTimeWrap.classList.remove("danger", "warn");
+          timerHudEl.classList.remove("danger", "warn");
+          if (timeUp) hudBarEl.style.width = "0%";
+          playWin();
+          buzz([60, 80, 60]);
+          document.getElementById("timerResultTitle").textContent =
+            timeUp ? "시간 종료!" : "여기까지!";
+          document.getElementById("resultScore").textContent = String(run.score);
+          var bestLine = document.getElementById("resultBestLine");
+          var summary = run.solved + "문제 풀었어요" +
+            (run.skipped ? " · 건너뜀 " + run.skipped : "");
+          if (timeUp) {
+            var saved = saveTimerBest(run.minutes, run.difficulty, run.score, run.solved);
+            bestLine.innerHTML = summary + "<br>" +
+              (saved.isNew
+                ? '<span class="new-record">새 최고 기록!</span>'
+                : "내 최고 기록 " + saved.best.score + "점");
+          } else {
+            var best = loadTimerBest()[timerBestKey(run.minutes, run.difficulty)];
+            bestLine.innerHTML = summary +
+              (best ? "<br>내 최고 기록 " + best.score + "점" : "");
+          }
+          var list = document.getElementById("resultList");
+          list.innerHTML = "";
+          if (!run.results.length) {
+            var empty = document.createElement("li");
+            empty.className = "skipped";
+            empty.textContent = "푼 문제가 없어요.";
+            list.appendChild(empty);
+          }
+          run.results.forEach(function (r, i) {
+            var li = document.createElement("li");
+            if (r.skipped) li.className = "skipped";
+            var badge = r.skipped ? '<span class="verdict-badge">건너뜀</span>'
+              : r.verdict === "perfect" ? '<span class="verdict-badge perfect">정답</span>'
+              : r.verdict === "down" ? '<span class="verdict-badge down">down ↓</span>' : "";
+            li.innerHTML = '<span class="r-no">' + (i + 1) + '</span>' +
+              '<span class="r-main">' + r.catName + " 고양이 · " + r.moves + "번" +
+              (r.hint ? " · 힌트" : "") + "</span>" + badge +
+              '<span class="r-score">' + (r.skipped ? "0" : "+" + r.score) + "</span>";
+            list.appendChild(li);
+          });
+          setTimeout(function () { timerResultOverlay.classList.add("show"); }, 350);
+        }
+        function exitTimerToNormal() {
+          if (timerRun) clearInterval(timerRun.interval);
+          timerRun = null;
+          state.mode = "normal";
+          document.body.classList.remove("timer-running");
+          timerResultOverlay.classList.remove("show");
+          syncModeUI();
+          renderActionButtons();
+          newBoard();
+        }
+
+        document.querySelectorAll("[data-mode]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            if (btn.dataset.mode === "timer") openTimerSetup();
+            else if (state.mode !== "normal") {
+              closeTimerSetup(true);
+            }
+          });
+        });
+        document.querySelectorAll("[data-minutes]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            timerSetup.minutes = Number(btn.dataset.minutes);
+            renderTimerSetup();
+          });
+        });
+        document.querySelectorAll("[data-timer-difficulty]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            timerSetup.difficulty = btn.dataset.timerDifficulty;
+            renderTimerSetup();
+          });
+        });
+        document.getElementById("timerCancelBtn").addEventListener("click", function () {
+          closeTimerSetup(true);
+        });
+        document.getElementById("timerStartBtn").addEventListener("click", startTimerRun);
+        timerSetupOverlay.addEventListener("click", function (ev) {
+          if (ev.target === timerSetupOverlay) closeTimerSetup(true);
+        });
+        document.getElementById("resultRetryBtn").addEventListener("click", function () {
+          if (timerRun) {
+            timerSetup.minutes = timerRun.minutes;
+            timerSetup.difficulty = timerRun.difficulty;
+            clearInterval(timerRun.interval);
+            timerRun = null;
+            document.body.classList.remove("timer-running");
+          }
+          timerResultOverlay.classList.remove("show");
+          openTimerSetup();
+        });
+        document.getElementById("resultNormalBtn").addEventListener("click", exitTimerToNormal);
+
+        /* ---------- onboarding ---------- */
+        // First visit only (remembered on this device); the ? 방법 button in
+        // the dpad corner reopens it anytime. Each step is one rule, shown
+        // on a looping mini board instead of explained in text.
+        var ONBOARD_KEY = "miggeureom-onboarding-v1";
+        var onboardOverlay = document.getElementById("onboardOverlay");
+        var onboardDemo = document.getElementById("onboardDemo");
+        var onboardTitle = document.getElementById("onboardTitle");
+        var onboardSub = document.getElementById("onboardSub");
+        var onboardDots = document.getElementById("onboardDots");
+        var onboardSkipBtn = document.getElementById("onboardSkipBtn");
+        var onboardPrevBtn = document.getElementById("onboardPrevBtn");
+        var onboardNextBtn = document.getElementById("onboardNextBtn");
+        var onboardStep = 0;
+
+        function onboardSeen() {
+          try { return window.localStorage.getItem(ONBOARD_KEY) === "1"; }
+          catch (e) { return false; }
+        }
+        function markOnboardSeen() {
+          try { window.localStorage.setItem(ONBOARD_KEY, "1"); } catch (e) {}
+        }
+        function demoPiece(catIdx, x, y, cls, selected, goal) {
+          var cat = CATS[catIdx];
+          return '<div class="demo-piece ' + cls + '" style="left:' + (x * 20) +
+            "%;top:" + (y * 33.333) + '%">' +
+            (goal
+              ? '<span class="demo-token goal' + (selected ? " selected" : "") + '">' +
+                goalCatSVG(cat) + "</span>"
+              : '<span class="demo-token' + (selected ? " selected" : "") + '">' +
+                catSVG(cat) + "</span>") +
+            "</div>";
+        }
+        function demoTarget(x, y, catIdx) {
+          var cat = CATS[catIdx];
+          return '<div class="demo-target" style="left:' + (x * 20) + "%;top:" +
+            (y * 33.333) + '%">' + targetSVG(cat) + "</div>";
+        }
+        function demoMark(x, y, kind, cls, symbol) {
+          return '<div class="demo-mark ' + kind + " " + cls + '" style="left:' +
+            (x * 20) + "%;top:" + (y * 33.333) + '%"><span>' + symbol + "</span></div>";
+        }
+        var ONBOARD_STEPS = [
+          {
+            title: "쭉 미끄러져요",
+            sub: "고양이를 누른 뒤 방향을 누르면, <b>벽이나 다른 고양이</b>에 닿을 때까지 쭉 미끄러져요. 스와이프도 돼요.",
+            demo: function () {
+              return '<div class="demo-arrow" style="left:20%;top:33.333%">' +
+                arrowSVG(0) + "</div>" +
+                demoPiece(0, 0, 1, "anim-slide1", true, true) +
+                demoPiece(2, 4, 1, "", false, false);
+            }
+          },
+          {
+            title: "정확히 멈춰야 성공",
+            sub: "지나가는 건 안 돼요. <b>이마에 노란 별이 붙은 고양이</b>가 <b>노란 별 위 츄르</b>에서 멈춰야 성공이에요.",
+            demo: function () {
+              return demoTarget(2, 1, 0) +
+                demoPiece(0, 0, 1, "anim-slide2", true, true) +
+                demoMark(2, 1, "bad", "anim-mark-x", "✕") +
+                demoMark(2, 1, "good", "anim-mark-check2", "✓");
+            }
+          },
+          {
+            title: "받침 고양이를 세우세요",
+            sub: "츄르 칸 뒤에 다른 고양이를 세워 두면, 거기에 부딪혀 멈출 수 있어요. <b>이게 핵심이에요.</b>",
+            demo: function () {
+              return demoTarget(2, 1, 0) +
+                '<div class="demo-wall-h" style="left:60%;top:66.666%;width:20%"></div>' +
+                demoPiece(1, 3, 0, "anim-helper3", false, false) +
+                demoPiece(0, 0, 1, "anim-main3", true, true) +
+                demoMark(2, 1, "good", "anim-mark-check3", "✓");
+            }
+          },
+          {
+            title: "정답, 아니면 down",
+            sub: "성공하면 가장 적은 횟수였는지 알려줘요. <b>정답 보기</b> 버튼으로 최소 횟수만 미리 볼 수도 있어요.",
+            demo: function () {
+              return '<div class="demo-verdicts">' +
+                '<div class="demo-verdict"><span class="v-badge perfect">정답!</span>' +
+                "<p>가장 적은 횟수예요.</p></div>" +
+                '<div class="demo-verdict"><span class="v-badge down">down ↓</span>' +
+                "<p>더 줄일 수 있어요.</p></div></div>";
+            }
+          }
+        ];
+        function renderOnboardStep() {
+          var step = ONBOARD_STEPS[onboardStep];
+          var last = onboardStep === ONBOARD_STEPS.length - 1;
+          onboardDemo.className = "onboard-demo" + (last ? " plain" : "");
+          onboardDemo.innerHTML = step.demo();
+          onboardTitle.textContent = step.title;
+          onboardSub.innerHTML = step.sub;
+          onboardPrevBtn.classList.toggle("hide", onboardStep === 0);
+          onboardPrevBtn.disabled = onboardStep === 0;
+          onboardSkipBtn.classList.toggle("hide", last);
+          onboardNextBtn.textContent = last ? "시작하기" : "다음";
+          Array.prototype.forEach.call(onboardDots.children, function (dot, i) {
+            dot.classList.toggle("active", i === onboardStep);
+            if (i === onboardStep) dot.setAttribute("aria-current", "step");
+            else dot.removeAttribute("aria-current");
+          });
+        }
+        function openOnboarding() {
+          if (timerRun && !timerRun.finished) return;
+          onboardStep = 0;
+          renderOnboardStep();
+          onboardOverlay.classList.add("show");
+          onboardNextBtn.focus();
+        }
+        function closeOnboarding() {
+          markOnboardSeen();
+          onboardOverlay.classList.remove("show");
+          document.getElementById("helpBtn").focus();
+        }
+        function onboardNext() {
+          if (onboardStep >= ONBOARD_STEPS.length - 1) { closeOnboarding(); return; }
+          onboardStep += 1;
+          renderOnboardStep();
+        }
+        function onboardPrev() {
+          if (onboardStep <= 0) return;
+          onboardStep -= 1;
+          renderOnboardStep();
+        }
+        ONBOARD_STEPS.forEach(function (_, i) {
+          var dot = document.createElement("button");
+          dot.type = "button";
+          dot.setAttribute("aria-label", (i + 1) + "단계 보기");
+          dot.addEventListener("click", function () {
+            onboardStep = i;
+            renderOnboardStep();
+          });
+          onboardDots.appendChild(dot);
+        });
+        onboardNextBtn.addEventListener("click", onboardNext);
+        onboardPrevBtn.addEventListener("click", onboardPrev);
+        onboardSkipBtn.addEventListener("click", closeOnboarding);
+        onboardOverlay.addEventListener("click", function (ev) {
+          if (ev.target === onboardOverlay) closeOnboarding();
+        });
+        document.getElementById("helpBtn").addEventListener("click", openOnboarding);
+
+        /* ---------- controls wiring ---------- */
+        var dirBtns = {};
+        document.querySelectorAll(".dpad [data-dir]").forEach(function (btn) {
+          var dir = btn.dataset.dir;
+          dirBtns[dir] = btn;
+          btn.innerHTML = arrowSVG(DIRS[dir].angle);
+          btn.addEventListener("click", function () { move(dir); });
+        });
+
+        undoBtn.innerHTML = ICONS.undo + "되돌리기";
+        undoBtn.addEventListener("click", undo);
+        var hintBtn = document.getElementById("hintBtn");
+        hintBtn.innerHTML = ICONS.hint + "힌트";
+        hintBtn.addEventListener("click", showHint);
+        var restartBtn = document.getElementById("restartBtn");
+        restartBtn.innerHTML = ICONS.restart + "다시 시작";
+        restartBtn.addEventListener("click", resetBoard);
+        var newBtn = document.getElementById("newBtn");
+        newBtn.innerHTML = ICONS.shuffle + "새 판";
+        newBtn.addEventListener("click", function () {
+          if (timerRun) finishTimer(false);
+          else newBoard();
+        });
+        document.getElementById("retryBtn").addEventListener("click", resetBoard);
+        document.getElementById("nextBtn").addEventListener("click", newBoard);
+
+        answerBtn.innerHTML = ICONS.answer + "정답 보기";
+        answerBtn.addEventListener("click", showAnswer);
+        var historyBtn = document.getElementById("historyBtn");
+        historyBtn.innerHTML = ICONS.list + "지난 판";
+        historyBtn.addEventListener("click", openHistory);
+        function shareCurrent(ev) {
+          ensureCurrentEntry();
+          shareLink(currentShareCode(), ev && ev.currentTarget);
+        }
+        var shareBtn = document.getElementById("shareBtn");
+        shareBtn.innerHTML = ICONS.share + "링크 복사";
+        shareBtn.addEventListener("click", shareCurrent);
+        document.getElementById("shareCopyBtn").addEventListener("click", function () {
+          copyText(shareInput.value, function (ok) {
+            if (ok) {
+              shareMsg.textContent = "복사했어요. 누르면 이 판이 열려요.";
+              shareMsg.classList.remove("error");
+            } else {
+              shareInput.focus();
+              shareInput.select();
+              shareMsg.textContent = "복사가 막혔어요. 링크를 길게 눌러 직접 복사해 주세요.";
+              shareMsg.classList.add("error");
+            }
+          });
+        });
+        document.getElementById("shareCloseBtn").addEventListener("click", closeShareSheet);
+        shareOverlay.addEventListener("click", function (ev) {
+          if (ev.target === shareOverlay) closeShareSheet();
+        });
+        var winShareBtn = document.getElementById("winShareBtn");
+        winShareBtn.innerHTML = ICONS.share + "이 판 링크 복사";
+        winShareBtn.addEventListener("click", shareCurrent);
+        document.getElementById("historyCloseBtn").innerHTML = ICONS.close;
+        document.getElementById("historyCloseBtn").addEventListener("click", closeHistory);
+        historyOverlay.addEventListener("click", function (ev) {
+          if (ev.target === historyOverlay) closeHistory();
+        });
+        codeForm.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          if (loadCode(codeInput.value, "shared", { fromSheet: true })) {
+            codeInput.value = "";
+          }
+        });
+        // Fallback only, for a link that arrived mangled: one tap from a
+        // copied link to the same board, when the browser lets the page
+        // read the clipboard. When it does not, the input is focused for
+        // a manual long-press paste; either way the whole link can be
+        // pasted, not just the code.
+        document.getElementById("codePasteBtn").addEventListener("click", function () {
+          function manual() {
+            codeInput.focus();
+            codeMsg.textContent = "입력 칸을 길게 눌러 붙여넣어 주세요.";
+            codeMsg.classList.remove("error");
+          }
+          if (!navigator.clipboard || !navigator.clipboard.readText) {
+            manual();
+            return;
+          }
+          navigator.clipboard.readText().then(function (text) {
+            if (!text) { manual(); return; }
+            codeInput.value = text;
+            if (loadCode(text, "shared", { fromSheet: true })) {
+              codeInput.value = "";
+            }
+          }, manual);
+        });
+        window.addEventListener("hashchange", function () {
+          var code = extractCode(window.location.hash);
+          if (code && code !== state.currentCode) loadCode(code, "shared", {});
+        });
+
+        var soundBtn = document.getElementById("soundBtn");
+        function renderSoundBtn() {
+          soundBtn.innerHTML = state.sound ? ICONS.soundOn : ICONS.soundOff;
+          soundBtn.setAttribute("aria-pressed", state.sound ? "true" : "false");
+        }
+        renderSoundBtn();
+        soundBtn.addEventListener("click", function () {
+          state.sound = !state.sound;
+          renderSoundBtn();
+          if (state.sound) playSlide();
+        });
+
+        document.querySelectorAll("[data-difficulty]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            if (timerRun) return;
+            if (btn.dataset.difficulty === state.difficulty && state.board) return;
+            state.difficulty = btn.dataset.difficulty;
+            document.querySelectorAll("[data-difficulty]").forEach(function (b) {
+              b.classList.toggle("active", b === btn);
+            });
+            newBoard();
+          });
+        });
+
+        // swipe on board + tap aligned cell
+        var touchStart = null;
+        boardEl.addEventListener("pointerdown", function (ev) {
+          touchStart = { x: ev.clientX, y: ev.clientY, time: Date.now() };
+        });
+        boardEl.addEventListener("pointerup", function (ev) {
+          if (!touchStart || state.won) { touchStart = null; return; }
+          var dx = ev.clientX - touchStart.x;
+          var dy = ev.clientY - touchStart.y;
+          var dist = Math.hypot(dx, dy);
+          touchStart = null;
+          if (dist > 28) {
+            var dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+            move(dir);
+            return;
+          }
+          // tap: if empty aligned cell, move toward it
+          if (ev.target.closest && ev.target.closest(".piece")) return;
+          var rect = boardEl.getBoundingClientRect();
+          var bn = state.board.n;
+          var cx = Math.floor((ev.clientX - rect.left) / rect.width * bn);
+          var cy = Math.floor((ev.clientY - rect.top) / rect.height * bn);
+          if (cx < 0 || cx >= bn || cy < 0 || cy >= bn) return;
+          var sel = state.positions[state.selected];
+          var sx = sel % bn, sy = (sel / bn) | 0;
+          if (cx === sx && cy !== sy) move(cy > sy ? "down" : "up");
+          else if (cy === sy && cx !== sx) move(cx > sx ? "right" : "left");
+        });
+        boardEl.addEventListener("pointercancel", function () { touchStart = null; });
+
+        document.addEventListener("keydown", function (ev) {
+          if (onboardOverlay.classList.contains("show")) {
+            if (ev.key === "Escape") closeOnboarding();
+            else if (ev.key === "ArrowRight") { ev.preventDefault(); onboardNext(); }
+            else if (ev.key === "ArrowLeft") { ev.preventDefault(); onboardPrev(); }
+            return;
+          }
+          if (shareOverlay.classList.contains("show")) {
+            if (ev.key === "Escape") closeShareSheet();
+            return;
+          }
+          if (historyOverlay.classList.contains("show")) {
+            if (ev.key === "Escape") closeHistory();
+            return;
+          }
+          if (timerSetupOverlay.classList.contains("show")) {
+            if (ev.key === "Escape") closeTimerSetup(true);
+            return;
+          }
+          if (timerResultOverlay.classList.contains("show")) return;
+          if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) return;
+          if (ev.metaKey || ev.ctrlKey || ev.altKey) {
+            if ((ev.key === "z" || ev.key === "Z") && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); undo(); }
+            return;
+          }
+          var keyMap = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+                         w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+          if (keyMap[ev.key]) { ev.preventDefault(); move(keyMap[ev.key]); }
+          else if (ev.key >= "1" && ev.key <= "5" &&
+                   Number(ev.key) - 1 < state.positions.length) {
+            selectPiece(Number(ev.key) - 1);
+          }
+          else if (ev.key === "u" || ev.key === "U") undo();
+          else if (ev.key === "r" || ev.key === "R") { if (!timerRun) resetBoard(); }
+          else if (ev.key === "n" || ev.key === "N") newBoard();
+          else if (ev.key === "h" || ev.key === "H") showHint();
+        });
+
+        /* ---------- start ---------- */
+        state.boardNo = 1;
+        // Someone with saved boards already knows the rules; only a truly
+        // first visit gets the onboarding. A shared link skips it too:
+        // tapping the link should land on that board, not a tutorial
+        // (방법 stays one tap away).
+        var returningPlayer = historyEntries.length > 0;
+        // The board code rides in the share link's query and hash
+        // (?b=CODE#b=CODE, see shareUrl); read whichever of the two
+        // survived. The referrer is a last resort for shells that embed
+        // the page under the shared URL without forwarding any of it.
+        var startCode = extractCode(window.location.search) ||
+          extractCode(window.location.hash) ||
+          extractCode(document.referrer);
+        var sharedStart = !!startCode &&
+          loadCode(startCode, "shared", { initial: true });
+        if (!sharedStart) {
+          setupBoard(generateBoard(state.difficulty));
+          if (startCode) setStatus("공유받은 판을 읽지 못했어요.", 3200);
+        }
+        if (!onboardSeen()) {
+          if (returningPlayer || sharedStart) markOnboardSeen();
+          else setTimeout(openOnboarding, 350);
+        }
+      })();
+    </script>
+  </body>
+</html>
